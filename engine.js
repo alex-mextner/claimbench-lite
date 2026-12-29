@@ -28,7 +28,7 @@ function grams(s) {
   );
 }
 // Compare each class by its best Dice score. Reject close runners-up to avoid guessing.
-function classify(s) {
+function classify(s, calls) {
   let closest = "",
     top = 0,
     key = "unknown",
@@ -37,7 +37,10 @@ function classify(s) {
   for (const [k, names] of Object.entries(labels)) {
     const scores = names.map((n) => {
       const b = grams(n);
-      return (2 * [...a].filter((x) => b.has(x)).length) / (a.size + b.size);
+      const shared = [...a].filter((x) => b.has(x)).length;
+      const score = (2 * shared) / (a.size + b.size);
+      calls.push({ a: s, b: n, shared, left: a.size, right: b.size, score });
+      return score;
     });
     const score = Math.max(...scores);
     if (score > top) {
@@ -78,7 +81,7 @@ function edits(a, b) {
 }
 // Only accept an inferred paid amount when scope, type and independent totals agree.
 // A model may nominate a synonym; it may not break a tie or override a conflicting field.
-function verifyCandidates(c, trace, errors) {
+function verifyCandidates(c, trace, errors, calls) {
   const inferred = trace.filter(
     (t) => t.percent < 100 && t.field !== "unknown" && !t.problem,
   );
@@ -93,7 +96,13 @@ function verifyCandidates(c, trace, errors) {
     const ranking = Object.entries(labels)
       .map(([key, variants]) => [
         key,
-        Math.min(...variants.map((s) => edits(t.normalized, s))),
+        Math.min(
+          ...variants.map((s) => {
+            const distance = edits(t.normalized, s);
+            calls.push({ a: t.normalized, b: s, distance });
+            return distance;
+          }),
+        ),
       ])
       .sort((a, b) => a[1] - b[1]);
     const [[winner, distance], [, next]] = ranking;
@@ -133,6 +142,7 @@ function verifyCandidates(c, trace, errors) {
 }
 // A procedure starts a new scope. Later amounts belong to that line until the next code.
 function parse(raw, aliases = {}) {
+  const calls = { dice: [], edit: [], rules: {} };
   let c = { lines: [] },
     r = c,
     errors = [],
@@ -166,11 +176,12 @@ function parse(raw, aliases = {}) {
       .replace(/[^a-z ]/g, "")
       .trim()
       .replace(/ +/g, " ");
-    let [k, score, closest] = classify(name),
+    let [k, score, closest] = classify(name, calls.dice),
       assisted = false,
       v = m[2].trim();
     // Removing unrelated characters can turn "Paid 2" into a false exact match.
-    if (repaired && score === 1) score = classify(m[1].toLowerCase().trim())[1];
+    if (repaired && score === 1)
+      score = classify(m[1].toLowerCase().trim(), calls.dice)[1];
     if (/[^a-zA-ZаА #]/.test(m[1].trim())) {
       k = "unknown";
       score = 0;
@@ -191,6 +202,7 @@ function parse(raw, aliases = {}) {
       normalized: name,
       repaired,
       source: m[1].trim(),
+      rawValue: v,
       closest,
       field: k,
       assisted,
@@ -229,8 +241,8 @@ function parse(raw, aliases = {}) {
     if (k === "status") v = v.toUpperCase().replace("FINALISED", "FINALIZED");
     r[k] = v;
   }
-  verifyCandidates(c, trace, errors);
-  return { c, errors, trace };
+  verifyCandidates(c, trace, errors, calls.edit);
+  return { c, errors, trace, calls };
 }
 const auth = (s) =>
   /^(missing authorization|authorization missing|unauthenticated services)$/i.test(
@@ -294,9 +306,17 @@ const rules = [
 // Keep routing deterministic even when a model suggests a label.
 function analyze(raw, aliases) {
   const start = performance.now();
-  const { c, errors, trace } = parse(raw, aliases);
+  const { c, errors, trace, calls } = parse(raw, aliases);
   const parsed = performance.now();
-  for (let rule of rules) rule(c, errors);
+  for (let rule of rules) {
+    const n = errors.length;
+    const before = performance.now();
+    rule(c, errors);
+    calls.rules[rule.name] = {
+      ms: performance.now() - before,
+      issues: errors.slice(n),
+    };
+  }
   const checked = performance.now();
   const issues_found = [...new Set(errors)];
   let bad = issues_found.length > 0;
@@ -334,6 +354,7 @@ function analyze(raw, aliases) {
   const end = performance.now();
   return {
     output,
+    calls,
     c,
     trace,
     timing: {

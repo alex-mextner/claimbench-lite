@@ -327,6 +327,54 @@
     #pipeline button {
       overflow-wrap: anywhere;
     }
+    #stage .walk {
+      display: grid;
+      gap: 8px;
+      margin-top: 14px;
+      padding: 12px;
+      background: #eff6f3;
+      border-radius: 10px;
+    }
+    .walk code {
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    .walk input {
+      width: 100%;
+      min-width: 0;
+      padding: 0;
+      accent-color: #075a4e;
+    }
+    .walk mark {
+      background: #ffd8bc;
+      color: #6f2806;
+      border-radius: 3px;
+    }
+    #stage select {
+      width: 100%;
+      max-width: 100%;
+      margin: 6px 0 12px;
+      font-size: 15px;
+    }
+    #stage .operand {
+      display: grid;
+      grid-template-columns: 85px 1fr;
+      align-items: baseline;
+      gap: 8px;
+      padding: 10px 0;
+      border-bottom: 1px solid #cbded8;
+    }
+    #stage .operand strong {
+      font: 600 16px monospace;
+      overflow-wrap: anywhere;
+    }
+    #stage .operand:nth-of-type(3) strong {
+      font: 700 26px system-ui;
+      color: #075a4e;
+    }
+    #stage p {
+      font-size: 15px;
+    }
     .tracegrid {
       display: grid;
       grid-template-columns: minmax(0, 2.4fr) minmax(260px, 1fr);
@@ -345,7 +393,7 @@
       border-radius: 16px;
     }
     #pipeline {
-      min-width: 740px;
+      min-width: 632px;
     }
     #pipeline svg {
       width: 100%;
@@ -418,7 +466,17 @@
     .key {
       font-size: 14px;
     }
+    #expandFlow {
+      display: none;
+    }
     @media (max-width: 1080px) {
+      #expandFlow {
+        display: inline-flex;
+        margin-bottom: 10px;
+      }
+      .map.expanded {
+        max-height: none;
+      }
       .tracegrid {
         display: block;
       }
@@ -428,6 +486,39 @@
       .tracegrid aside {
         position: static;
       }
+    }
+    @media (max-width: 720px) {
+      #pipeline {
+        min-width: 0;
+      }
+      #pipeline button {
+        font-size: 26px;
+        line-height: 1.08;
+        font-weight: 600;
+        padding: 0 11px;
+      }
+      #pipeline small {
+        display: none;
+      }
+      .wire,
+      .lit {
+        stroke-width: 4;
+      }
+      .lit {
+        stroke: #005747;
+      }
+      .map {
+        max-height: 53vh;
+        overflow-x: hidden;
+      }
+    }
+    .wire.lit {
+      stroke-width: 3.25;
+    }
+    #stage select {
+      max-width: 100%;
+      width: 100%;
+      text-overflow: ellipsis;
     }
   </style>
   <header>
@@ -511,14 +602,19 @@
       Dashed arrows mark advisory or optional checks. Grey steps did not run.
     </p>
     <div class="tracegrid">
+      <button
+        type="button"
+        id="expandFlow"
+        aria-controls="pipeline"
+        aria-expanded="false"
+      >
+        Show all 18 steps ↓
+      </button>
       <div class="map"><div id="pipeline"></div></div>
       <aside>
         <p id="estimate"></p>
-        <small
-          >n = input size, m = fields, p = procedures, D = dictionary entries, L
-          = maximum label length, u = inferred fields. Counts are estimates,
-          timings are measured. The 10 s target excludes rendering.</small
-        >
+        <small id="execution"></small>
+
         <div id="stage"></div>
         <p id="details"></p>
       </aside>
@@ -556,8 +652,8 @@
       All examples are synthetic. No claim pages were supplied by the client. We
       wrote 40 test cases and generated 5,000 variations across 20 scenarios.
       Expected routes come from fixture definitions. Kev and text-lint results
-      are recorded only for the first 40. Changes stay in this tab. Use
-      fictional data only.
+      cover every example. Select a graph node to inspect its recorded results.
+      Changes stay in this tab. Use fictional data only.
     </p>
     <a
       href="https://github.com/alex-mextner/claimbench-lite/blob/main/REPORT.md"
@@ -597,6 +693,7 @@
   <script src="catalog.js"></script>
   <script src="snapshot.js"></script>
   <script src="runs.js"></script>
+  <script src="cases.js"></script>
   <script src="weights.js"></script>
   <script src="layout.js"></script>
   <script src="diagram.js"></script>

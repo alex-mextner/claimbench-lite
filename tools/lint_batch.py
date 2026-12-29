@@ -1,11 +1,16 @@
 """Reuse text-lint imports but reset input and output for every synthetic claim."""
 
 from text_lint.cli import main
-import io, sys, json, time, subprocess, contextlib
+import os, io, sys, json, time, subprocess, contextlib
 
 rows = json.loads(subprocess.check_output(["node", "tools/corpus.cjs"]))
-with open("writing.jsonl", "w") as f:
-    for i, case in enumerate(rows):
+start_index = int(os.environ.get("START_INDEX", "0"))
+end_index = int(os.environ.get("END_INDEX", str(len(rows))))
+assert 0 <= start_index < end_index <= len(rows)
+out_path = "writing.jsonl" if start_index == 0 else f"writing-{start_index}.jsonl"
+with open(out_path, "w") as f:
+    for i in range(start_index, end_index):
+        case = rows[i]
         raw = case["source"]
         sys.stdin = io.StringIO(raw)
         buf = io.StringIO()

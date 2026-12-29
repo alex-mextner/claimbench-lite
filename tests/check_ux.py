@@ -34,6 +34,7 @@ def main():
             "app.js",
             "engine.js",
             "catalog.js",
+            "cases.js",
             "snapshot.js",
             "layout.js",
             "diagram.js",

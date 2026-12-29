@@ -2,6 +2,8 @@
 const evidence = require("../cases");
 const policy = require("../policy.json");
 const { fixtures } = require("../engine");
+const reserve = require("../quota");
+const store = require("@vercel/blob");
 let windowId = 0,
   hits = 0;
 const cache = new Map();
@@ -22,12 +24,25 @@ module.exports = async (req, res) => {
     res.setHeader("Retry-After", "60");
     return res.status(429).end();
   }
+  const deadline = AbortSignal.timeout(9200);
+  try {
+    if (!(await reserve(store, now, AbortSignal.timeout(3000)))) {
+      res.setHeader(
+        "Retry-After",
+        String(60 - (Math.floor(Date.now() / 1000) % 60)),
+      );
+      return res.status(429).end();
+    }
+    res.setHeader("X-Quota-Scope", "project");
+  } catch {
+    return res.status(503).json({ error: "Shared limiter unavailable" });
+  }
   if (cache.has(i)) return res.json(cache.get(i));
   const f = fixtures[i];
   try {
     const response = await fetch("https://ai-gateway.vercel.sh/v1/evaluate", {
       method: "POST",
-      signal: AbortSignal.timeout(8500),
+      signal: deadline,
       headers: {
         Authorization:
           "Bearer " +

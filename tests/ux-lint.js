@@ -16,6 +16,15 @@ async function check() {
       );
       await page.locator("#pick").selectOption("5");
       assert.equal(await page.locator("#pick option").count(), 5040);
+      if (width === 390) {
+        await page.click("#expandFlow");
+        assert.ok(
+          await page
+            .locator(".map")
+            .evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+        );
+        await page.click("#expandFlow");
+      }
       assert.equal(await page.locator("#quick").count(), 0);
       assert.ok((await page.locator("#pick").boundingBox()).width < 330);
       assert.match(
@@ -48,6 +57,12 @@ async function check() {
       await calc.locator("span").first().hover();
       for (const panel of ["src", "middle", "out"])
         assert.ok(await page.locator("#" + panel + " .hit").count());
+      await page.click("[data-node=kev]");
+      assert.match(await page.innerText("#stage"), /baselineRoute/);
+      assert.match(await page.innerText("#stage"), /parsedCents/);
+      assert.match(await page.innerText("#estimate"), /synthetic reference/);
+      await page.click("[data-node=lint]");
+      assert.match(await page.innerText("#stage"), /writingFlags/);
       await page.locator("[data-node=jev]").click();
       assert.match(
         await page.locator("#stage").innerText(),
@@ -61,9 +76,26 @@ async function check() {
       await page.locator("#pick").selectOption("5");
       await page.locator("[data-node=dice]").click();
       assert.match(
-        await page.locator("#estimate").innerText(),
+        await page.locator("#stage").innerText(),
         /Dice comparisons/,
       );
+      await page.click("[data-node=edit]");
+      assert.equal(await page.locator("#stage option").count(), 22);
+      assert.match(await page.innerText(".walk"), /Insert “o” at position 11/);
+      assert.deepEqual(await page.locator("#stage strong").allTextContents(), [
+        "payment amunt",
+        "payment amount",
+        "1",
+      ]);
+      assert.doesNotMatch(
+        await page.innerText("#stage"),
+        /Dice|evidence|currency/,
+      );
+      assert.equal(
+        await page.locator("#arrow").getAttribute("markerUnits"),
+        "userSpaceOnUse",
+      );
+      assert.equal(await page.locator(".wire[d*=C]").count(), 0);
       for (const [label, kind] of [
         ["amunt", "missing"],
         ["ammount", "wrong"],
@@ -83,6 +115,11 @@ async function check() {
       }
       assert.equal(await page.locator("#pipeline button").count(), 18);
       assert.equal(await page.locator(".wire").count(), 21);
+      await page.click("[data-node=kev]");
+      assert.doesNotMatch(
+        await page.innerText("#stage"),
+        /baselineRoute|parsedCents|routeAudit/,
+      );
       await page.click("[data-node=crf]");
       assert.match(await page.innerText("#stage"), /F field/);
       assert.match(await page.innerText("#src"), /“paid”/);

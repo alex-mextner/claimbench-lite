@@ -61,15 +61,7 @@ function annotateLabel(span, chunk, t) {
   const a = chunk.slice(offset, end).trimEnd().toLowerCase(),
     b = t.closest;
   if (end < 0 || a.length > 64 || Math.abs(a.length - b.length) > 2) return;
-  const rows = Array.from({ length: a.length + 1 }, (_, i) => [i]);
-  rows[0] = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++)
-    for (let j = 1; j <= b.length; j++)
-      rows[i][j] = Math.min(
-        rows[i - 1][j] + 1,
-        rows[i][j - 1] + 1,
-        rows[i - 1][j - 1] + Number(a[i - 1] !== b[j - 1]),
-      );
+  const rows = editGrid(a, b);
   let i = a.length,
     j = b.length;
   if (rows[i][j] > 2) return;
@@ -418,14 +410,6 @@ function workload(text, r) {
   const variants = Object.values(labels).flat();
   const d = variants.length,
     l = Math.max(...variants.map((x) => x.length));
-  const inferred = r.trace.filter(
-    (t) => t.field !== "unknown" && t.percent < 100,
-  );
-  const cells = inferred.reduce(
-    (sum, t) =>
-      sum + t.normalized.length * variants.reduce((s, x) => s + x.length, 0),
-    0,
-  );
   const rows = [
     [
       "Text-lint",
@@ -435,18 +419,7 @@ function workload(text, r) {
     [
       "Label matching",
       "O(n + mDL + u(DL² + F log F))",
-      m +
-        " labels × " +
-        d +
-        " dictionary variants = " +
-        m * d +
-        " base Dice comparisons. Lookalike checks can add a second pass. Approx. " +
-        cells +
-        " edit-distance cells across " +
-        inferred.length +
-        " inferred labels. n = input length, m = labels, D = aliases, L = maximum label length, u = inferred labels, F = field classes (" +
-        Object.keys(labels).length +
-        ").",
+      "See individual calls below.",
     ],
     [
       "Business rules",
@@ -569,7 +542,7 @@ function pipeline(text, r, p, f, ms) {
       [0, current[1][index]],
     ]) {
       if (!data) continue;
-      const [answer, elapsed, sent, received] = data;
+      const [answer, elapsed, sent, received, baseline] = data;
       const stage = stages[slot];
       const earlier = p && slot === 4 ? stage[3] : undefined;
       stage[1] =
@@ -583,7 +556,11 @@ function pipeline(text, r, p, f, ms) {
           slot === 4
             ? {
                 routeAudit: answer,
-                scope: "Original parser proposal before assisted mapping",
+                scope:
+                  "Proposal before assisted mapping. Kev checks route and date.",
+                baselineRoute: baseline,
+                syntheticReferenceRoute: f.route,
+                routeMatchesReference: baseline === f.route,
               }
             : { writingFlags: answer },
         requestBytes: sent,
@@ -593,18 +570,24 @@ function pipeline(text, r, p, f, ms) {
       };
       if (slot === 4)
         stage[2] = {
-          source: text,
-          context:
-            "Fixed workflow, parsed cents, reconciliation and unassisted route. No expected answer.",
+          model: "kev-4b",
+          instructions: window.auditPolicy.audit,
+          criteria: { yes: "Correct", no: "Incorrect" },
+          state: window.auditEvidence(f),
         };
     }
+  const seq = window.tagFields(text);
   $("summary").textContent =
+    duration(ms + seq.ms) +
+    " in browser (analysis " +
     duration(ms) +
-    " in browser · 1 local analysis · 0 network calls · " +
+    " + CRF " +
+    duration(seq.ms) +
+    ") · 0 network calls · " +
     (p || (current && current[0][index])
       ? "Historical checks shown separately"
       : "All steps on this claim ran locally");
-  diagram(stages, costs, r, text);
+  diagram(stages, costs, r, text, seq);
   $("details").textContent = p
     ? "Independent Kev route: " +
       p.independent +
@@ -686,3 +669,24 @@ window.onhashchange = () => {
 const initial = Number(location.hash.slice(1)) - 1;
 if (catalog[initial]) index = initial;
 filter();
+
+// Reconstruct the table only for display. The parser retains two rows.
+function editGrid(a, b) {
+  const rows = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  rows[0] = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      rows[i][j] = Math.min(
+        rows[i - 1][j] + 1,
+        rows[i][j - 1] + 1,
+        rows[i - 1][j - 1] + Number(a[i - 1] !== b[j - 1]),
+      );
+  return rows;
+}
+$("expandFlow").onclick = () => {
+  const expanded = $("pipeline").parentNode.classList.toggle("expanded");
+  $("expandFlow").setAttribute("aria-expanded", String(expanded));
+  $("expandFlow").textContent = expanded
+    ? "Collapse diagram ↑"
+    : "Show all 18 steps ↓";
+};

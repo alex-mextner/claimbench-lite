@@ -47,7 +47,7 @@ window.tagFields = function (text) {
 // Mermaid supplies node coordinates and paths. Patch its static output with
 // accessible controls and per-claim evidence, without evaluating user markup.
 let selectedStage = "amounts";
-window.diagram = function diagram(stages, costs, r, text) {
+window.diagram = function diagram(stages, costs, r, text, seq) {
   const { nodes, paths, view } = window.flowLayout;
   const { trace, c, output } = r;
   const host = $("pipeline");
@@ -56,10 +56,10 @@ window.diagram = function diagram(stages, costs, r, text) {
   svg.setAttribute("viewBox", view);
   svg.setAttribute("aria-label", "Claim processing flow");
   svg.innerHTML =
-    '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#55897e"/></marker></defs>';
+    '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#55897e"/></marker></defs>';
   host.append(svg);
   const labelList = trace.map((t) => t.source);
-  const seq = window.tagFields(text);
+
   const lines = c.lines.map((l) => ({ code: l.code, paid: l.paid ?? null }));
   const total =
     lines.length && lines.every((l) => Number.isInteger(l.paid))
@@ -87,42 +87,31 @@ window.diagram = function diagram(stages, costs, r, text) {
       text,
       trace.map((t) => [t.segment, t.source, t.scope]),
     ],
-    dice: [
-      "Dice · trigrams",
-      1,
-      costs[1][1],
-      labelList,
-      trace.map((t) => [t.source, t.closest, t.percent]),
-    ],
-    edit: [
-      "Levenshtein",
-      1,
-      "O(uDL²)",
-      trace.filter((t) => t.percent < 100),
-      trace
-        .filter((t) => t.percent < 100)
-        .map((t) => t.evidence || t.problem || "Unconfirmed"),
-    ],
+    dice: ["Dice · trigrams", 1, "O(a + b)"],
+    edit: ["Levenshtein", 1, "O(a × b)"],
     crf: ["CRF · Viterbi", 1, "O(TK²)", text, seq],
     mapped: ["Field mapping", 1, "O(m)", trace, c],
     amounts: [
       "Reconcile cents",
       2,
       "O(p)",
-      lines,
+      { lines, claim: c.paid, allowed: c.allowed, patient: c.patient },
       {
+        issues: r.calls.rules.money.issues,
         knownTotal: total,
         claim: c.paid,
         delta: total == null || c.paid == null ? null : c.paid - total,
       },
     ],
-    status: ["Denial & status", 2, "O(p + n)", c, output.issues_found],
+    status: ["Denial & status", 2, "O(p + n)", c, r.calls.rules.status.issues],
     scope: [
       "Exclude check",
       2,
       "O(m)",
-      trace.filter((t) => t.field === "check"),
-      "Payment check excluded from claim total",
+      trace
+        .filter((t) => t.field === "check")
+        .map((t) => ({ label: t.source, value: t.rawValue })),
+      { excluded: trace.filter((t) => t.field === "check").length },
     ],
     route: ["Route & note", 3],
     validate: [
@@ -142,8 +131,8 @@ window.diagram = function diagram(stages, costs, r, text) {
       "Disposition",
       3,
       "O(1)",
-      output.issues_found,
-      output.follow_up_reason,
+      { status: c.status, reason: c.reason, issues: output.issues_found },
+      { route: output.follow_up_reason, date: output.follow_up_date },
     ],
     lint: ["Text-lint", 0],
     kev: ["Kev · local", 4],
@@ -198,44 +187,78 @@ window.diagram = function diagram(stages, costs, r, text) {
     b.setAttribute("aria-controls", "stage");
     const small = document.createElement("small");
     const time =
-      id === "crf"
-        ? seq.ms.toFixed(2) + " ms · advisory"
-        : i === 1 && id !== "mapped"
-          ? "In parse"
-          : i === 2 && id !== "amounts"
-            ? "In rules"
-            : i === 3 && id !== "route"
-              ? "Local"
-              : stages[i][1];
+      id === "edit" || id === "dice"
+        ? r.calls[id].length + " calls"
+        : id === "status" || id === "amounts"
+          ? duration(r.calls.rules[id === "status" ? "status" : "money"].ms)
+          : id === "crf"
+            ? seq.ms.toFixed(2) + " ms · advisory"
+            : i === 1 && id !== "mapped"
+              ? "In parse"
+              : i === 2 && id !== "amounts"
+                ? "In rules"
+                : i === 3 && id !== "route"
+                  ? "Local"
+                  : stages[i][1];
     b.textContent = name;
     small.textContent = time + " · " + (complexity || costs[i][1]);
     b.append(small);
     b.className =
-      i === 0 || i >= 4
-        ? i < 5 && stages[i][1].startsWith("Recorded")
-          ? "recorded"
-          : "skipped"
-        : id === "crf"
-          ? "recorded"
-          : "local";
+      (id === "edit" || id === "dice") && !r.calls[id].length
+        ? "skipped"
+        : i === 0 || i >= 4
+          ? i < 5 && stages[i][1].startsWith("Recorded")
+            ? "recorded"
+            : "skipped"
+          : id === "crf"
+            ? "recorded"
+            : "local";
     if (id === "review" && output.issues_found.length)
       b.className = "attention";
     b.onmouseenter = b.onfocus = () => emphasize(id);
     b.onmouseleave = b.onblur = () => emphasize(selectedStage);
     b.onclick = () => {
       selectedStage = id;
+      $("execution").textContent = small.textContent;
       emphasize(id);
       for (const [key, node] of Object.entries(controls))
         node.setAttribute("aria-pressed", String(key === id));
-      $("estimate").textContent =
-        name +
-        " · " +
-        (complexity || costs[i][1]) +
-        " · " +
-        (id === "crf"
-          ? "Separate boundary check. Trained on synthetic label/value pairs. Does not override routing."
-          : costs[i][2]);
       $("stage").replaceChildren();
+      if (id === "edit" || id === "dice") return inspectPairs(id, r.calls);
+      const notes = {
+        source: "Count characters and lines in the selected text.",
+        clean: "Normalize spelling and spaces in each field label.",
+        split: "Find separators and mark the scope of each value.",
+        crf:
+          "Predict field, separator and value tags for " +
+          seq.paths.reduce((n, x) => n + x.length, 0) +
+          " tokens and 3 tags. This advisory prediction cannot change the result.",
+        mapped:
+          "Map " +
+          trace.length +
+          " fields to a claim and procedures. Review uncertain labels against independent totals.",
+        amounts:
+          "Compare claim and line payments in cents. Missing rows prevent a verdict. Zero payment also triggers a patient responsibility check.",
+        status:
+          "Read statuses and denial reasons. Ignore only denied J3590 procedures.",
+        scope: "Exclude bulk checks from the single-claim total.",
+        route: "Apply routing policy and build the biller note.",
+        validate: "Check the output structure and note length.",
+        result: "Format the final JSON for the biller.",
+        review: "Show the destination and follow-up date.",
+        lint: "Offline writing check. Flags do not determine payment status.",
+        kev: out?.batch
+          ? "Kev " +
+            (out.batch.routeAudit === "yes" ? "accepted" : "challenged") +
+            " the original proposal. Its route " +
+            (out.batch.routeMatchesReference ? "matches" : "differs from") +
+            " the synthetic reference. The vote also covers the date. It cannot prove an arithmetic error."
+          : "No stored vote for edited text.",
+        jev: "Optional remote audit in the local runner. The browser sends nothing.",
+        llm: "Optional explanation when judges disagree in the local runner.",
+      };
+      $("estimate").textContent =
+        name + " · " + (complexity || costs[i][1]) + " · " + notes[id];
       for (const [key, value] of [
         ["Input", input],
         ["Output", out],
@@ -243,11 +266,18 @@ window.diagram = function diagram(stages, costs, r, text) {
         const div = document.createElement("div"),
           pre = document.createElement("pre");
         const raw = typeof value === "string" ? value : JSON.stringify(value);
-        div.textContent =
-          key +
-          " · " +
-          (value == null ? 0 : new TextEncoder().encode(raw).length) +
-          " B";
+        const recorded = ["kev", "lint"].includes(id) && out?.batch;
+        div.textContent = recorded
+          ? (key === "Input" ? "Reconstructed input" : "Recorded summary") +
+            " · " +
+            (key === "Input" ? out.requestBytes : out.responseBytes) +
+            " B on original call"
+          : value == null
+            ? key + " · no call"
+            : key +
+              " · " +
+              (value == null ? 0 : new TextEncoder().encode(raw).length) +
+              " B";
         pre.textContent =
           value == null
             ? "—"
@@ -261,3 +291,184 @@ window.diagram = function diagram(stages, costs, r, text) {
   }
   controls[selectedStage].click();
 };
+
+// One row per actual comparison; display the closest pair first for convenience.
+function inspectPairs(id, calls) {
+  const edit = id === "edit";
+  const host = $("stage");
+  const op = edit ? "Levenshtein" : "Dice";
+  const pairs = calls[id]
+    .slice()
+    .sort((x, y) => (edit ? x.distance - y.distance : y.score - x.score));
+  if (!pairs.length) {
+    $("estimate").textContent = op + " · 0 calls";
+    host.textContent = edit
+      ? "No inferred label needed a spelling check. Try example 6."
+      : "No field labels were parsed.";
+    return;
+  }
+  const picker = document.createElement("select");
+  picker.setAttribute("aria-label", "Compared strings");
+  const detail = document.createElement("div");
+  const label = document.createElement("label");
+  label.textContent =
+    op + " · " + pairs.length + (edit ? " calls" : " Dice comparisons");
+  pairs.forEach(({ a, b, distance, score }, i) => {
+    picker.add(
+      new Option(
+        a +
+          " ↔ " +
+          b +
+          "  ·  " +
+          (edit ? distance : (100 * score).toFixed(2) + "%"),
+        i,
+      ),
+    );
+  });
+  const focus = calls.edit[0]?.a;
+  if (focus)
+    picker.selectedIndex = Math.max(
+      0,
+      pairs.findIndex((p) => p.a === focus),
+    );
+  function paint() {
+    const { a, b, shared, left, right, score, distance } =
+      pairs[picker.selectedIndex];
+    const cells = a.length * b.length;
+    $("estimate").textContent = edit
+      ? "Levenshtein · Minimum single-character edits"
+      : "Dice · Shared three-character groups";
+    detail.replaceChildren();
+    for (const [title, value] of [
+      ["String A", a],
+      ["String B", b],
+      [
+        edit ? "Distance" : "Similarity",
+        edit ? distance : (score * 100).toFixed(2) + "%",
+      ],
+    ]) {
+      const dl = document.createElement("div"),
+        data = document.createElement("strong");
+      dl.className = "operand";
+      data.textContent = String(value);
+      dl.append(title, data);
+      detail.append(dl);
+    }
+    const info = document.createElement("p");
+    info.textContent = edit
+      ? "One call: " +
+        a.length +
+        " × " +
+        b.length +
+        " = " +
+        cells +
+        " matrix cells. Time O(a × b), memory O(b), where a and b are the two string lengths. Each insertion, deletion or substitution costs 1."
+      : "2 × " +
+        shared +
+        " shared groups / (" +
+        left +
+        " + " +
+        right +
+        ") = " +
+        score.toFixed(4) +
+        ". One call takes O(a + b) for strings of lengths a and b with hash sets.";
+    detail.append(info);
+    const total = document.createElement("small");
+    total.textContent = edit
+      ? "All calls: " +
+        pairs.reduce((n, x) => n + x.a.length * x.b.length, 0) +
+        " matrix cells. Field checks are separate."
+      : "The matching step ranks labels by this score. It does not assign a probability.";
+    detail.append(total);
+    if (edit) detail.append(explainDistance(a, b));
+    else {
+      const groups = document.createElement("p"),
+        other = grams(b);
+      groups.textContent =
+        "Shared trigrams (· marks a space) " +
+        ([...grams(a)]
+          .filter((g) => other.has(g))
+          .map((g) => g.replaceAll(" ", "·"))
+          .join("  /  ") || "none");
+      detail.append(groups);
+    }
+  }
+  picker.onchange = paint;
+  host.append(label, picker, detail);
+  paint();
+}
+// Replay one minimum-cost alignment. The displayed steps are a reconstruction,
+// not a second tool call and not a mutation of the user's text.
+function explainDistance(a, b) {
+  const grid = editGrid(a, b),
+    steps = [];
+  let i = a.length,
+    j = b.length;
+  while (i || j) {
+    const cost = grid[i][j];
+    if (i && j && cost === grid[i - 1][j - 1] + Number(a[i - 1] !== b[j - 1])) {
+      i--;
+      j--;
+      if (a[i] !== b[j]) steps.push({ i, j, drop: 1, add: 1, verb: "Replace" });
+    } else if (i && cost === grid[i - 1][j] + 1) {
+      i--;
+      steps.push({ i, j, drop: 1, add: 0, verb: "Delete" });
+    } else {
+      j--;
+      steps.push({ i, j, drop: 0, add: 1, verb: "Insert" });
+    }
+  }
+  const box = document.createElement("div");
+  box.className = "walk";
+  if (!steps.length) {
+    box.textContent = "Identical strings. No edits.";
+    return box;
+  }
+  steps.reverse();
+  const heading = document.createElement("span"),
+    before = document.createElement("code"),
+    after = document.createElement("code");
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.min = 1;
+  slider.max = steps.length;
+  slider.value = 1;
+  slider.setAttribute("aria-label", "Edit step");
+  function paint() {
+    const { i, j, drop, add, verb } = steps[slider.value - 1];
+    const left = b.slice(0, j),
+      right = a.slice(i + drop);
+    const old = a.slice(i, i + drop),
+      next = b.slice(j, j + add);
+    const quote = (t) => "“" + t.replaceAll(" ", "·") + "”";
+    heading.textContent =
+      slider.value +
+      " / " +
+      steps.length +
+      " · " +
+      verb +
+      " " +
+      (drop ? quote(old) : "") +
+      (drop && add ? " with " : "") +
+      (add ? quote(next) : "") +
+      " at position " +
+      (j + 1);
+    for (const [node, s] of [
+      [before, old],
+      [after, next],
+    ]) {
+      const mark = document.createElement("mark");
+      mark.textContent = s || "│";
+      node.replaceChildren(left, mark, right);
+    }
+  }
+  slider.oninput = paint;
+  box.append(heading, before, after);
+  if (steps.length > 1) box.append(slider);
+  const key = document.createElement("small");
+  key.textContent =
+    "One shortest edit sequence. │ marks a gap. · denotes a space in the instruction.";
+  box.append(key);
+  paint();
+  return box;
+}
