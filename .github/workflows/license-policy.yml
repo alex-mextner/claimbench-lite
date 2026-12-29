@@ -41,4 +41,6 @@ jobs:
         # Fails CLOSED if a detected ecosystem's license reporter isn't installed
         # (set LICENSE_ALLOW_MISSING=1 to intentionally skip a missing ecosystem). Tune the
         # policy with LICENSE_DENY_PATTERN / LICENSE_ALLOW / LICENSE_UNKNOWN_OK (see the script).
-        run: sh ci/license-policy/license-audit.sh
+        run: |
+          npm ci --ignore-scripts
+          npm exec --yes --package=license-checker@25.0.1 -- sh ci/license-policy/license-audit.sh
