@@ -435,17 +435,19 @@ function workload(text, r) {
     ],
     [
       "Label matching",
-      "O(n + mDL + uDL²)",
+      "O(n + mDL + u(DL² + F log F))",
       m +
         " labels × " +
         d +
         " dictionary variants = " +
         m * d +
-        " Dice comparisons. Approx. " +
+        " base Dice comparisons. Lookalike checks can add a second pass. Approx. " +
         cells +
         " edit-distance cells across " +
         inferred.length +
-        " inferred labels.",
+        " inferred labels. n = input length, m = labels, D = aliases, L = maximum label length, u = inferred labels, F = field classes (" +
+        Object.keys(labels).length +
+        ").",
     ],
     [
       "Business rules",
@@ -551,7 +553,7 @@ function pipeline(text, r, p, f, ms) {
       "Jev",
       "0 calls",
       null,
-      "No remote request in this run. The optional endpoint accepts original fixture IDs only.",
+      "No remote request in this run. The optional endpoint accepts the first 40 synthetic case IDs only.",
     ],
     [
       "LLM",

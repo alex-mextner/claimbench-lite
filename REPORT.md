@@ -10,7 +10,7 @@ Before rollout, obtain de-identified originals, expected fields and routes, port
 
 ## Explorer corpus
 
-The 40 original fixtures are followed by 250 variations of each of 20 scenarios. The local trigram parser matched the expected route in 4,750 of 5,000 generated cases. The 250 unfamiliar payment labels deliberately test fallback to human review. These variations share templates and are not independent evidence about unseen portals. No model results are extrapolated to them. The method selector re-runs the selected example. Stored Kev answers are available only for original fixtures, never for edits. The public UI makes no model requests.
+All examples are synthetic. The 40 hand-written fixtures are followed by 250 variations of each of 20 scenarios. The local trigram parser matched the expected route in 4,750 of 5,000 generated cases. The 250 unfamiliar payment labels deliberately test fallback to human review. These variations share templates and are not independent evidence about unseen portals. No model results are extrapolated to them. The method selector re-runs the selected example. Stored Kev answers are available only for original fixtures, never for edits. The public UI makes no model requests.
 
 ## Context experiment
 
