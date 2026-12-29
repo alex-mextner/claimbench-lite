@@ -152,7 +152,7 @@ function renderSource(text, r) {
           ? "unmatched"
           : t.field === "check"
             ? "excluded"
-            : t.field)) +
+            : "“" + t.field + "”")) +
       (t.assisted ? " · Kev" : "");
     if (t.evidence) badge.textContent += " · ✓ totals agree";
     const help =
@@ -410,7 +410,6 @@ function reconciliation(c, o) {
     "Routing rule · " + o.follow_up_reason + " — " + why;
 }
 const duration = (ms) => (ms < 0.01 ? "<0.01 ms" : ms.toFixed(2) + " ms");
-let selectedStage = 2;
 // Display workload counts separately from observed wall time.
 function workload(text, r) {
   const n = text.length,
@@ -564,59 +563,50 @@ function pipeline(text, r, p, f, ms) {
         : "No generative call configured.",
     ],
   ];
+  // Keep the earlier labeling experiment separate from the independent batch.
+  const current = custom === null && window.measured;
+  if (current)
+    for (const [slot, data] of [
+      [4, current[0][index]],
+      [0, current[1][index]],
+    ]) {
+      if (!data) continue;
+      const [answer, elapsed, sent, received] = data;
+      const stage = stages[slot];
+      const earlier = p ? stage[3] : undefined;
+      stage[1] =
+        "Recorded × " +
+        (1 + (p ? (slot === 4 ? 3 : 1) : 0)) +
+        " · " +
+        elapsed +
+        " ms last";
+      stage[3] = {
+        batch:
+          slot === 4
+            ? {
+                routeAudit: answer,
+                scope: "Original parser proposal before assisted mapping",
+              }
+            : { writingFlags: answer },
+        requestBytes: sent,
+        responseBytes: received,
+        elapsedMs: elapsed,
+        earlier,
+      };
+      if (slot === 4)
+        stage[2] = {
+          source: text,
+          context:
+            "Fixed workflow, parsed cents, reconciliation and unassisted route. No expected answer.",
+        };
+    }
   $("summary").textContent =
     duration(ms) +
     " in browser · 1 local analysis · 0 network calls · " +
-    (p
+    (p || (current && current[0][index])
       ? "Historical checks shown separately"
       : "All steps on this claim ran locally");
-  $("pipeline").replaceChildren();
-  stages.forEach(([name, time, input, output], i) => {
-    const b = document.createElement("button"),
-      small = document.createElement("small");
-    b.setAttribute("aria-controls", "stage");
-    b.textContent = i + 1 + " · " + name;
-    small.textContent = time + " · " + costs[i][1];
-    b.append(small);
-    $("pipeline").append(b);
-    b.onclick = () => {
-      selectedStage = i;
-      $("estimate").textContent =
-        costs[i][0] + " · " + costs[i][1] + " · " + costs[i][2];
-      Array.from($("pipeline").children).forEach((x) => {
-        x.classList.toggle("active", x === b);
-        x.setAttribute("aria-pressed", String(x === b));
-      });
-      $("stage").replaceChildren();
-      for (const [label, value] of [
-        ["Input", input],
-        ["Output", output],
-      ]) {
-        const div = document.createElement("div"),
-          code = document.createElement("pre");
-        div.textContent = name + " · " + label;
-        if (value != null) {
-          const info = document.createElement("small");
-          info.textContent =
-            " · " +
-            new TextEncoder().encode(
-              typeof value === "string" ? value : JSON.stringify(value),
-            ).length +
-            " B";
-          div.append(info);
-        }
-        code.textContent =
-          value == null
-            ? "—"
-            : typeof value === "string"
-              ? value
-              : JSON.stringify(value, null, 2);
-        div.append(code);
-        $("stage").append(div);
-      }
-    };
-    if (i === selectedStage) b.click();
-  });
+  diagram(stages, costs, r, text);
   $("details").textContent = p
     ? "Independent Kev route: " +
       p.independent +

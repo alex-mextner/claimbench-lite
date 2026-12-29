@@ -36,3 +36,15 @@ Character trigram Dice retrieves likely labels. For an inferred payment check th
 Run independent.py with the local KEV_TOKEN before regenerating snapshot.js. This pass removes the proposed output, never supplies the expected route and asks Kev to select one of four destinations. The input still contains normalized facts and computed equality, so this checks routing, not raw extraction.
 
 Kev selected the expected route in 33 of 40 cases. The hybrid parser matched 38. They agreed on 31, all correct within this development set. Among nine disagreements, Kev caught two parser errors and would have changed seven correct answers. The demo flags disagreement for contextual review while preserving hard billing checks. No generative model receives the source.
+
+## Inspecting a run
+
+The graph is compiled with Mermaid at build time. After npm ci, run node tools/diagram.cjs and npx prettier --write layout.js to update the paths. The runtime adapter replaces placeholder nodes with keyboard-accessible controls. It never parses untrusted input as a Mermaid definition. Dotted edges include offline and conditional checks, not proof of an online request.
+
+Run python3 tools/train.py to fit the advisory linear-chain CRF on eight synthetic examples. Features describe letters, separators and digits. Browser Viterbi decoding marks field, separator and value tokens. This model does not assign billing concepts or change monetary decisions. Tests on unseen layouts are required before using it to modify fields.
+
+Run CHECK=kev python3 tools/batch.py with a locally configured KEV_TOKEN for the fixed loopback service. For the writing audit, run python3 tools/lint_batch.py with the text_lint package installed. Once both logs exist, run node tools/pack.cjs then npx prettier --write runs.js. A missing record means no measurement. The graph distinguishes the separate recorded checks from today's local result. Times are wall-clock milliseconds on the development machine. Byte counts refer to the serialized body or CLI streams, not model tokens.
+
+## Local escalation
+
+Run node tools/cascade.cjs 5 for synthetic example 6 (zero-based ID). The local audit uses KEV_TOKEN only on the fixed loopback Kev endpoint. If Kev objects, only the fixture index is sent to the deployed Jev endpoint. Disagreement can trigger a local Ollama explanation when LOCAL_LLM_MODEL names an available model. Missing services, quota failures, invalid answers and timeouts all preserve the deterministic proposal and return a review reason. This CLI is separate from the browser. npm test exercises this sequence with mock responses.

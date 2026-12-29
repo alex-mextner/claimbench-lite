@@ -1,7 +1,7 @@
 // Ground truth comes from the scenario, independently of the parser.
 // Vary separators, aliases, claim status, amounts and service line count.
 function buildCatalog(original) {
-  const all = original.map((f) => ({ ...f, group: "Original 40" }));
+  const all = original.map((f) => ({ ...f, group: "Handwritten 40" }));
   const scenarios = [
     "Balanced",
     "Underpayment",

@@ -277,32 +277,6 @@
       display: block;
       margin-top: 10px;
     }
-    #pipeline {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-      gap: 6px;
-    }
-    #pipeline button {
-      position: relative;
-    }
-    #pipeline button:not(:last-child)::after {
-      content: "›";
-      position: absolute;
-      right: 6px;
-      top: 5px;
-      font-size: 18px;
-    }
-    #pipeline button small {
-      font-size: 12px;
-    }
-    #pipeline button {
-      text-align: left;
-      font-size: 14px;
-    }
-    #pipeline small {
-      display: block;
-      color: inherit;
-    }
     #stage {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -352,6 +326,108 @@
     }
     #pipeline button {
       overflow-wrap: anywhere;
+    }
+    .tracegrid {
+      display: grid;
+      grid-template-columns: minmax(0, 2.4fr) minmax(260px, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .tracegrid aside {
+      position: sticky;
+      top: 12px;
+      min-width: 0;
+    }
+    .map {
+      overflow: auto;
+      background: radial-gradient(#c6d6d2 1px, transparent 1px) 0 0/16px 16px;
+      border: 1px solid #ccdcd7;
+      border-radius: 16px;
+    }
+    #pipeline {
+      min-width: 740px;
+    }
+    #pipeline svg {
+      width: 100%;
+      display: block;
+    }
+    #pipeline button {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 3px;
+      width: 100%;
+      height: 100%;
+      font: 600 19px system-ui;
+      background: #fff;
+      border: 2px solid #739f97;
+      color: #103a34;
+      border-radius: 15px;
+    }
+    #pipeline small {
+      color: inherit;
+      font: 14px system-ui;
+      white-space: normal;
+    }
+    #pipeline .recorded {
+      background: #edf1ff;
+      border-color: #7c84c3;
+    }
+    #pipeline .skipped {
+      background: #f2f4f5;
+      color: #535e62;
+      border: 2px dashed #8c999c;
+    }
+    #pipeline .attention {
+      background: #fff1db;
+      border-color: #e5994b;
+    }
+    #pipeline .neighbor {
+      border-color: #008b72;
+      border-width: 3px;
+    }
+    #pipeline button[aria-pressed="true"] {
+      background: #10443e;
+      color: white;
+    }
+    #pipeline button:focus-visible {
+      outline: 4px solid #f19a41;
+      outline-offset: -5px;
+    }
+    .wire {
+      stroke: #55897e;
+      stroke-width: 2.5;
+      fill: none;
+    }
+    .optional {
+      stroke-dasharray: 6 5;
+    }
+    .lit {
+      stroke: #007965;
+      stroke-width: 5;
+    }
+    #stage {
+      display: block;
+    }
+    #stage pre {
+      max-height: 23vh;
+      overflow: auto;
+    }
+    .key {
+      font-size: 14px;
+    }
+    @media (max-width: 1080px) {
+      .tracegrid {
+        display: block;
+      }
+      .map {
+        max-height: 58vh;
+      }
+      .tracegrid aside {
+        position: static;
+      }
     }
   </style>
   <header>
@@ -430,15 +506,23 @@
     <h2>How this claim was processed</h2>
     <p id="summary"></p>
     <p id="cost"></p>
-    <div id="pipeline"></div>
-    <p id="estimate"></p>
-    <small
-      >n = input size, m = fields, p = procedures, D = dictionary entries, L =
-      maximum label length, u = inferred fields. Counts are estimates, timings
-      are measured. The 10 s target excludes rendering.</small
-    >
-    <div id="stage"></div>
-    <p id="details"></p>
+    <p class="key">
+      Select a step to inspect its data. Solid arrows show the local path.
+      Dashed arrows mark advisory or optional checks. Grey steps did not run.
+    </p>
+    <div class="tracegrid">
+      <div class="map"><div id="pipeline"></div></div>
+      <aside>
+        <p id="estimate"></p>
+        <small
+          >n = input size, m = fields, p = procedures, D = dictionary entries, L
+          = maximum label length, u = inferred fields. Counts are estimates,
+          timings are measured. The 10 s target excludes rendering.</small
+        >
+        <div id="stage"></div>
+        <p id="details"></p>
+      </aside>
+    </div>
   </section>
   <details>
     <summary>What the billing workflow requires</summary>
@@ -512,5 +596,9 @@
   <script src="engine.js"></script>
   <script src="catalog.js"></script>
   <script src="snapshot.js"></script>
+  <script src="runs.js"></script>
+  <script src="weights.js"></script>
+  <script src="layout.js"></script>
+  <script src="diagram.js"></script>
   <script src="app.js"></script>
 </html>

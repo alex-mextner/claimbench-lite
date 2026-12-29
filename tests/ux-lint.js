@@ -48,7 +48,7 @@ async function check() {
       await calc.locator("span").first().hover();
       for (const panel of ["src", "middle", "out"])
         assert.ok(await page.locator("#" + panel + " .hit").count());
-      await page.locator("#pipeline button").nth(5).click();
+      await page.locator("[data-node=jev]").click();
       assert.match(
         await page.locator("#stage").innerText(),
         /No remote request/,
@@ -59,7 +59,7 @@ async function check() {
         ),
       );
       await page.locator("#pick").selectOption("5");
-      await page.locator("#pipeline button").nth(1).click();
+      await page.locator("[data-node=dice]").click();
       assert.match(
         await page.locator("#estimate").innerText(),
         /Dice comparisons/,
@@ -81,6 +81,11 @@ async function check() {
           (await page.textContent("#src")).includes("Payment " + label),
         );
       }
+      assert.equal(await page.locator("#pipeline button").count(), 18);
+      assert.equal(await page.locator(".wire").count(), 21);
+      await page.click("[data-node=crf]");
+      assert.match(await page.innerText("#stage"), /F field/);
+      assert.match(await page.innerText("#src"), /“paid”/);
       assert.deepEqual(errors, []);
       await page.close();
     }

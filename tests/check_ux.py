@@ -22,13 +22,24 @@ def main():
             str(root),
             "index.html",
             "app.js",
+            "diagram.js",
         ],
         cwd=root,
         env=env,
         check=True,
     )
     with tempfile.TemporaryDirectory() as public:
-        for name in ("index.html", "app.js", "engine.js", "catalog.js", "snapshot.js"):
+        for name in (
+            "index.html",
+            "app.js",
+            "engine.js",
+            "catalog.js",
+            "snapshot.js",
+            "layout.js",
+            "diagram.js",
+            "weights.js",
+            "runs.js",
+        ):
             shutil.copyfile(root / name, Path(public) / name)
         subprocess.run(
             [
