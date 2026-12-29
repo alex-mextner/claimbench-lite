@@ -52,6 +52,59 @@ document.addEventListener("pointerdown", hideTip);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") hideTip();
 });
+// Backtrack edit distance on the label only. Missing letters occupy no text
+// in the source so copying it never inserts a guessed character.
+function annotateLabel(span, chunk, t) {
+  if (t.percent === 100 || !t.closest) return;
+  const offset = chunk.search(/\S/),
+    end = chunk.search(/[:=]/);
+  const a = chunk.slice(offset, end).trimEnd().toLowerCase(),
+    b = t.closest;
+  if (end < 0 || a.length > 64 || Math.abs(a.length - b.length) > 2) return;
+  const rows = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  rows[0] = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      rows[i][j] = Math.min(
+        rows[i - 1][j] + 1,
+        rows[i][j - 1] + 1,
+        rows[i - 1][j - 1] + Number(a[i - 1] !== b[j - 1]),
+      );
+  let i = a.length,
+    j = b.length;
+  if (rows[i][j] > 2) return;
+  const pieces = [];
+  while (i || j) {
+    const cost = rows[i][j];
+    let type = "",
+      letter = "";
+    if (i && j && cost === rows[i - 1][j - 1] + Number(a[i - 1] !== b[j - 1])) {
+      type = a[--i] === b[--j] ? "" : "Different character";
+      letter = chunk[offset + i];
+    } else if (i && cost === rows[i - 1][j] + 1) {
+      type = "Extra character";
+      letter = chunk[offset + --i];
+    } else {
+      type = "Missing character";
+      j--;
+    }
+    if (!type) {
+      pieces.push(letter);
+      continue;
+    }
+    const part = document.createElement("i");
+    part.className = letter ? "wrong" : "missing";
+    part.textContent = letter;
+    part.title = type;
+    part.setAttribute("aria-label", type);
+    pieces.push(part);
+  }
+  span.replaceChildren(
+    chunk.slice(0, offset),
+    ...pieces.reverse(),
+    chunk.slice(offset + a.length),
+  );
+}
 function renderSource(text, r) {
   const container = $("src");
   container.replaceChildren();
@@ -89,6 +142,7 @@ function renderSource(text, r) {
       error ? "error" : t.evidence ? "checked" : t.percent < 100 ? "warn" : "",
       tip,
     );
+    annotateLabel(s, chunk, t);
     const badge = document.createElement("em");
     badge.textContent =
       t.percent +
@@ -357,11 +411,91 @@ function reconciliation(c, o) {
 }
 const duration = (ms) => (ms < 0.01 ? "<0.01 ms" : ms.toFixed(2) + " ms");
 let selectedStage = 2;
+// Display workload counts separately from observed wall time.
+function workload(text, r) {
+  const n = text.length,
+    m = r.trace.length,
+    p = r.c.lines.length;
+  const variants = Object.values(labels).flat();
+  const d = variants.length,
+    l = Math.max(...variants.map((x) => x.length));
+  const inferred = r.trace.filter(
+    (t) => t.field !== "unknown" && t.percent < 100,
+  );
+  const cells = inferred.reduce(
+    (sum, t) =>
+      sum + t.normalized.length * variants.reduce((s, x) => s + x.length, 0),
+    0,
+  );
+  const rows = [
+    [
+      "Text-lint",
+      "Offline",
+      "No local process launched. Offline cost depends on the enabled checks.",
+    ],
+    [
+      "Label matching",
+      "O(n + mDL + uDL²)",
+      m +
+        " labels × " +
+        d +
+        " dictionary variants = " +
+        m * d +
+        " Dice comparisons. Approx. " +
+        cells +
+        " edit-distance cells across " +
+        inferred.length +
+        " inferred labels.",
+    ],
+    [
+      "Business rules",
+      "O(p + m)",
+      p + " procedures, 2 rule groups. Payment checks sum integer cents.",
+    ],
+    [
+      "Routing & note",
+      "O(n + p)",
+      r.output.issues_found.length +
+        " distinct issues, " +
+        r.output.note.length +
+        " / 480 note characters.",
+    ],
+    [
+      "Kev",
+      "O(kC)",
+      "k = 0 live calls. A stored prediction is a lookup. C assumes fixed model, batch and context.",
+    ],
+    [
+      "Jev",
+      "O(kC)",
+      "k = 0. An online call adds network, queue and inference time.",
+    ],
+    [
+      "LLM",
+      "Skipped",
+      "No request or generated tokens. Variable-length decoding has no fixed latency guarantee.",
+    ],
+  ];
+  $("cost").textContent =
+    "Expected local work O(n) with a fixed dictionary, capped label lengths and fixed rules · O(n) memory. " +
+    n +
+    " input characters · " +
+    m +
+    " labels · " +
+    p +
+    " procedures · " +
+    d +
+    " aliases (longest " +
+    l +
+    "). Select a step for its estimate.";
+  return rows;
+}
 function pipeline(text, r, p, f, ms) {
   const { c, trace, output, timing } = r;
   const review =
     output.issues_found.length ||
     (p && p.independent !== output.follow_up_reason);
+  const costs = workload(text, r);
   const stages = [
     [
       "Text-lint",
@@ -440,11 +574,13 @@ function pipeline(text, r, p, f, ms) {
       small = document.createElement("small");
     b.setAttribute("aria-controls", "stage");
     b.textContent = i + 1 + " · " + name;
-    small.textContent = time;
+    small.textContent = time + " · " + costs[i][1];
     b.append(small);
     $("pipeline").append(b);
     b.onclick = () => {
       selectedStage = i;
+      $("estimate").textContent =
+        costs[i][0] + " · " + costs[i][1] + " · " + costs[i][2];
       Array.from($("pipeline").children).forEach((x) => {
         x.classList.toggle("active", x === b);
         x.setAttribute("aria-pressed", String(x === b));

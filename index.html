@@ -322,6 +322,37 @@
         grid-template-columns: 1fr;
       }
     }
+    #src i.wrong {
+      font-style: normal;
+      text-decoration: underline wavy #bd1e22 2px;
+      text-underline-offset: 4px;
+    }
+    #src i.missing {
+      display: inline-block;
+      height: 1em;
+      vertical-align: -0.14em;
+      position: relative;
+      width: 0;
+    }
+    #src i.missing:before {
+      content: "";
+      position: absolute;
+      left: -1px;
+      top: -2px;
+      border-left: 2px solid #d91921;
+      height: 1.3em;
+    }
+    #estimate {
+      padding: 10px;
+      background: #e2ece6;
+      border-radius: 8px;
+    }
+    #cost {
+      font-size: 14px;
+    }
+    #pipeline button {
+      overflow-wrap: anywhere;
+    }
   </style>
   <header>
     ◈ CLAIMBENCH / CLAIM EXPLORER
@@ -372,9 +403,10 @@
     </article>
   </main>
   <small
-    >Percentages compare spelling only. Green checks require matching amounts
-    and field context. Red fields need review. Hover or tap a score for
-    evidence.</small
+    >A red bar marks a missing character. A red underline marks a replacement or
+    extra character. Percentages compare spelling only. Green checks require
+    matching amounts and field context. Red fields need review. Hover or tap a
+    score for evidence.</small
   >
   <section class="calc">
     <h2>Payment reconciliation</h2>
@@ -397,7 +429,14 @@
   <section>
     <h2>How this claim was processed</h2>
     <p id="summary"></p>
+    <p id="cost"></p>
     <div id="pipeline"></div>
+    <p id="estimate"></p>
+    <small
+      >n = input size, m = fields, p = procedures, D = dictionary entries, L =
+      maximum label length, u = inferred fields. Counts are estimates, timings
+      are measured. The 10 s target excludes rendering.</small
+    >
     <div id="stage"></div>
     <p id="details"></p>
   </section>
@@ -430,10 +469,11 @@
   <details>
     <summary>About the dataset and release criteria</summary>
     <p>
-      40 original synthetic fixtures plus 5,000 generated variations across 20
-      scenarios. Expected routes come from fixture definitions. Kev and
-      text-lint results are recorded only for the original 40. Changes stay in
-      this tab. Use fictional data only.
+      All examples are synthetic. No claim pages were supplied by the client. We
+      wrote 40 test cases and generated 5,000 variations across 20 scenarios.
+      Expected routes come from fixture definitions. Kev and text-lint results
+      are recorded only for the first 40. Changes stay in this tab. Use
+      fictional data only.
     </p>
     <a
       href="https://github.com/alex-mextner/claimbench-lite/blob/main/REPORT.md"

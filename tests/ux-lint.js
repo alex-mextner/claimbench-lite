@@ -58,6 +58,29 @@ async function check() {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
+      await page.locator("#pick").selectOption("5");
+      await page.locator("#pipeline button").nth(1).click();
+      assert.match(
+        await page.locator("#estimate").innerText(),
+        /Dice comparisons/,
+      );
+      for (const [label, kind] of [
+        ["amunt", "missing"],
+        ["ammount", "wrong"],
+        ["amxunt", "wrong"],
+      ]) {
+        await page.click("#edit");
+        const input = (await page.inputValue("#raw")).replace(
+          /Payment .+?:/,
+          "Payment " + label + ":",
+        );
+        await page.fill("#raw", input);
+        await page.click("#edit");
+        assert.equal(await page.locator("#src i." + kind).count(), 1);
+        assert.ok(
+          (await page.textContent("#src")).includes("Payment " + label),
+        );
+      }
       assert.deepEqual(errors, []);
       await page.close();
     }
