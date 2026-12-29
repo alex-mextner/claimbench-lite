@@ -69,8 +69,8 @@
       margin: 12px 0;
     }
     #pick {
-      flex: 1;
-      min-width: min(260px, 100%);
+      width: min(19rem, 100%);
+      max-width: 100%;
     }
     #count,
     small {
@@ -213,6 +213,46 @@
         padding: 7px 9px;
       }
     }
+    nav {
+      display: grid;
+      grid-template-columns: auto minmax(0, 19rem) auto auto;
+      justify-content: start;
+    }
+    #src em {
+      cursor: help;
+      display: inline-block;
+      line-height: 1.5;
+      font-weight: 650;
+      white-space: normal;
+    }
+    #src em:focus-visible {
+      outline: 2px solid #156b65;
+    }
+    #tooltip {
+      position: fixed;
+      z-index: 10;
+      background: #103c34;
+      color: white;
+      border-radius: 9px;
+      padding: 10px 13px;
+      font: 13px/1.45 system-ui;
+      width: min(300px, 90vw);
+      pointer-events: none;
+    }
+    #src .checked {
+      background: #d9f2e1;
+    }
+    #src .error em {
+      color: #8b2019;
+    }
+    @media (max-width: 620px) {
+      nav {
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+      }
+      #pick {
+        width: 100%;
+      }
+    }
   </style>
   <header>
     ◈ CLAIMBENCH / CLAIM EXPLORER
@@ -235,12 +275,13 @@
     ><button id="next" aria-label="Next example">→</button
     ><button id="random">Shuffle</button>
   </nav>
-  <nav id="quick"></nav>
+
   <b id="case"></b>
   <div id="hint">
     Hover or tap a field to trace it across the three panels. Tap again to
     release.
   </div>
+  <div role="tooltip" id="tooltip" hidden></div>
   <main>
     <article>
       <h3>01 / SOURCE <button id="edit">Edit text</button></h3>
@@ -262,9 +303,9 @@
     </article>
   </main>
   <small
-    >Label similarity · 100% = exact after normalization · amber = approximate ·
-    red = unresolved or invalid. Scores measure spelling, not payment
-    accuracy.</small
+    >Percentages compare spelling only. Green checks require matching amounts
+    and field context. Red fields need review. Hover or tap a score for
+    evidence.</small
   >
   <div id="math"></div>
   <div id="explain"></div>
