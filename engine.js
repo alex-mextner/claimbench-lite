@@ -85,6 +85,7 @@ function parse(raw, aliases = {}) {
       .replace(/ +/g, " ");
     let [k, score] = classify(name),
       v = m[2].trim();
+    if (aliases.exactOnly && score < 1) k = "unknown";
     if (
       Object.hasOwn(aliases, name) &&
       Object.hasOwn(labels, aliases[name]) &&
@@ -204,3 +205,72 @@ function analyze(raw, aliases) {
   return { output, c, trace };
 }
 if (typeof module !== "undefined") module.exports = { analyze, samples };
+
+const fixtures = [];
+function add(name, text, route, label = "", target = "unknown") {
+  fixtures.push({ name, text, route, label, target });
+}
+const ok = "TO BE PAID",
+  bad = "NEEDS ATTENTION",
+  wait = "IN PROCESS",
+  authRoute = "REFERRAL/AUTH";
+for (const [i, [n, s]] of Object.entries(samples).entries())
+  add(
+    n,
+    s,
+    [ok, bad, wait, authRoute, ok, ok, bad][i],
+    i === 5 ? "Payment amunt" : "",
+    i === 5 ? "paid" : "unknown",
+  );
+for (const label of [
+  "Insurance remitted",
+  "Plan disbursement",
+  "Amount reimbursed",
+  "Insurer payout",
+  "Paid amt",
+  "Paid ammount",
+  "Payment issued",
+  "Paid by payer",
+  "Net paid",
+  "Paid amount",
+  "Total paid",
+  "Paid",
+])
+  add(label, base.replace("Paid amount", label), ok, label, "paid");
+for (const [n, s, r] of [
+  ["Tabs", base.replaceAll("\n", "\t"), ok],
+  ["Equals", base.replaceAll(":", "="), ok],
+  ["Fullwidth", base.replace("56.92", "５６.９２"), ok],
+  ["Truncated", base.slice(0, -6), bad],
+  ["Duplicate", base + "\nPaid: 20", bad],
+  ["Check only", "Claim: A\nStatus: Paid\nCheck amount: 93", bad],
+  [
+    "Zero match",
+    "Claim: A\nStatus: Paid\nPaid: 0\nAllowed: 9\nPatient responsibility: 9\nCPT: 10001\nPaid: 0",
+    ok,
+  ],
+  [
+    "Zero gap",
+    "Claim: A\nStatus: Paid\nPaid: 0\nAllowed: 9\nPatient responsibility: 7\nCPT: 10001\nPaid: 0",
+    bad,
+  ],
+  ["Denied line", base + "\nStatus: Denied\nReason: Duplicate", bad],
+  ["Finalised", base.replace("Status: Paid", "Status: Finalised"), ok],
+  [
+    "Negative auth",
+    "Claim: A\nStatus: Denied\nReason: Authorization not required",
+    bad,
+  ],
+  ["Records", "Claim: A\nStatus: Pending\nReason: Send records", bad],
+  ["Processing", "Claim: A\nStatus: Pending\nReason: Processing", wait],
+  ["Random", "buy milk", bad],
+  ["Multiple", base + "\n" + base, bad],
+  ["Fractions", base.replace("20.00", "20.001"), bad],
+  ["NBSP", base.replaceAll(" ", "\u00a0"), ok],
+  ["Comma", base.replace("56.92", "1,056.92").replace("20.00", "1,020.00"), ok],
+  ["Mixed script", base.replace("Paid amount", "Pаid amount"), ok],
+  ["Empty", "", bad],
+  ["No lines", base.split("Procedure")[0], bad],
+])
+  add(n, s, r);
+if (typeof module !== "undefined") module.exports.fixtures = fixtures;

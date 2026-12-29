@@ -106,31 +106,37 @@
     <pre id="out"></pre>
   </section>
 </main>
-<details open>
-  <summary>Field matches &amp; normalized data · cents</summary>
-  <div id="log"></div>
-  <p>Teach a label for this tab only. Enter a field name without its value.</p>
-  <input id="label" placeholder="e.g. insurer remitted" /><select
-    id="field"
-  ></select
-  ><button id="add">Add alias</button>
+<h3 id="math"></h3>
+<details>
+  <summary>Extracted JSON · amounts in cents</summary>
   <pre id="data"></pre>
 </details>
 <p>
-  Experimental parser · one label per line or pipe · similarity scores are not
-  probabilities · no clinical or billing use.
+  Experimental parser · one label per line or pipe · check totals are excluded ·
+  no clinical or billing use.
 </p>
 <script src="engine.js"></script>
 <script>
   const el = (id) => document.getElementById(id),
     aliases = Object.create(null);
+  function mathView(c) {
+    el("math").textContent =
+      c.paid != null && c.lines.length && c.lines.every((x) => x.paid != null)
+        ? "Claim " +
+          usd(c.paid) +
+          "  /  Lines " +
+          c.lines.map((x) => usd(x.paid)).join(" + ") +
+          " = " +
+          usd(c.lines.reduce((v, x) => v + x.paid, 0))
+        : "";
+  }
   function run() {
     let start = performance.now(),
       r = analyze(el("src").value, aliases);
     el("ms").textContent = (performance.now() - start).toFixed(2) + " ms";
     el("out").textContent = JSON.stringify(r.output, null, 2);
+    mathView(r.c);
     el("data").textContent = JSON.stringify(r.c, null, 2);
-    el("log").textContent = r.trace.map((x) => x.join(" ")).join(" · ");
   }
   for (let [name, s] of Object.entries(samples)) {
     let b = document.createElement("button");
@@ -145,12 +151,172 @@
     };
     el("cases").append(b);
   }
-  for (let k of Object.keys(labels)) el("field").add(new Option(k, k));
-  el("add").onclick = () => {
-    let n = el("label").value.trim().toLowerCase();
-    if (/^[a-z ]{2,64}$/.test(n)) aliases[n] = el("field").value;
-    run();
-  };
+
   el("src").oninput = run;
   document.querySelector("nav button").click();
+</script>
+<section
+  style="
+    margin: 28px 0;
+    padding: 24px;
+    background: #dfeae0;
+    border-radius: 16px;
+  "
+>
+  <header>03 / ROUTING BENCHMARK · SYNTHETIC FIXTURES</header>
+  <h2 id="scores"></h2>
+  <p>
+    Correct follow-up routes on 40 hand-authored cases. Hybrid retries
+    unfamiliar labels using recorded Kev-4B predictions on selected candidate
+    phrases. No live model calls. Text-lint findings are writing diagnostics,
+    not payment errors.
+  </p>
+  <select id="pick"></select
+  ><select id="mode">
+    <option>Hybrid</option>
+    <option>Trigrams</option>
+    <option>Exact</option>
+  </select>
+  <button id="live">Ask Jev about selected sample</button>
+  <p id="answer"></p>
+  <p id="detail"></p>
+  <details>
+    <summary>Compare all cases</summary>
+    <div style="overflow: auto">
+      <table
+        id="grid"
+        style="width: 100%; text-align: left; line-height: 1.9"
+      ></table>
+    </div>
+  </details>
+</section>
+<details>
+  <summary>What would make this production-ready?</summary>
+  <p>
+    Collect de-identified portal exports with biller-reviewed outcomes. Split by
+    portal and date, test unseen layouts, measure missed escalations and false
+    alarms. Confirm mixed denials, reversals, incomplete pages and routing
+    precedence. Benchmark warm and cold p95/p99 under real concurrency.
+    Establish data retention and a review queue before enabling live
+    classification.
+  </p>
+</details>
+<script src="snapshot.js"></script>
+<script>
+  let selected = fixtures[0];
+  function compare(f, i) {
+    const prediction = snapshot[f.name],
+      opts = { exactOnly: i === 2 };
+    if (i === 0 && f.label && prediction.field === "paid")
+      opts[f.label.toLowerCase()] = "paid";
+    return analyze(f.text, opts);
+  }
+  function row(values) {
+    let tr = el("grid").insertRow();
+    for (let v of values) tr.insertCell().textContent = v;
+  }
+  row([
+    "Case",
+    "Expected",
+    "Exact",
+    "Trigrams",
+    "Hybrid",
+    "Kev audit¹",
+    "Lint",
+  ]);
+  let scores = [0, 0, 0];
+  for (const f of fixtures) {
+    const p = snapshot[f.name];
+    el("pick").add(new Option(f.name));
+    row([
+      f.name,
+      f.route,
+      ...[2, 1, 0].map((j, i) => {
+        let route = compare(f, j).output.follow_up_reason;
+        if (route === f.route) {
+          scores[i]++;
+          return "✓";
+        }
+        return route;
+      }),
+      p.audit || "Unavailable",
+      p.lint,
+    ]);
+  }
+  el("scores").textContent = ["Exact", "Trigrams", "Hybrid"]
+    .map((s, i) => s + " " + scores[i] + "/40")
+    .join("  ·  ");
+  function show() {
+    el("live").disabled = false;
+    el("answer").textContent = "";
+    selected = fixtures[el("pick").selectedIndex];
+    const f = selected,
+      p = snapshot[f.name],
+      r = compare(f, el("mode").selectedIndex);
+    el("src").value = f.text;
+    run();
+    el("out").textContent = JSON.stringify(r.output, null, 2);
+    mathView(r.c);
+    el("data").textContent = JSON.stringify(r.c, null, 2);
+
+    el("ms").textContent = el("mode").value + " replay";
+    el("detail").textContent =
+      "Expected " +
+      f.route +
+      " · Kev input valid " +
+      (p.valid || "n/a") +
+      " · Field " +
+      (f.label ? p.field : "—") +
+      " · ¹ Kev agrees with original trigram route " +
+      (p.audit || "n/a") +
+      " · Recorded " +
+      (p.ms || "—") +
+      " ms · Lint findings " +
+      p.lint;
+  }
+  el("pick").onchange = el("mode").onchange = show;
+  el("src").addEventListener("input", () => {
+    el("detail").textContent = "Edited input uses local trigrams only.";
+    el("live").disabled = true;
+    el("answer").textContent = "";
+  });
+  document.querySelectorAll("nav button").forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        el("pick").selectedIndex = i;
+        show();
+      }),
+  );
+  show();
+</script>
+<script>
+  el("live").onclick = async () => {
+    const id = el("pick").selectedIndex,
+      a = el("answer");
+    a.textContent = "Checking sample…";
+    try {
+      const r = await fetch("/api/jev", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!r.ok)
+        throw Error(
+          r.status === 429
+            ? "Rate limit reached. Retry in one minute."
+            : "Jev unavailable",
+        );
+      let j = await r.json();
+      a.textContent =
+        fixtures[id].name +
+        " · Jev · Valid input " +
+        j.valid +
+        " · Agrees with trigram route " +
+        j.audit +
+        " · Label " +
+        j.field;
+    } catch (e) {
+      a.textContent = e.message;
+    }
+  };
 </script>

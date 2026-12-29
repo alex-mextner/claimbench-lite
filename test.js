@@ -30,3 +30,19 @@ for (let j = 0; j < 100; j++) {
   times.push(performance.now() - t);
 }
 console.log("40 claims p95 ms", times.sort((a, b) => a - b)[94]);
+
+const { fixtures } = require("./engine");
+const snapshot = require("./results.json");
+assert.equal(fixtures.length, 40);
+assert.deepEqual(
+  [0, 1, 2].map(
+    (i) =>
+      fixtures.filter((f) => {
+        const opts = { exactOnly: i === 0 };
+        if (i === 2 && f.label && snapshot[f.name].field === "paid")
+          opts[f.label.toLowerCase()] = "paid";
+        return analyze(f.text, opts).output.follow_up_reason === f.route;
+      }).length,
+  ),
+  [29, 32, 38],
+);
