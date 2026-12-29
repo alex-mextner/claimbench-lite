@@ -365,23 +365,36 @@ function pipeline(text, r, p, f, ms) {
   const stages = [
     [
       "Text-lint",
-      p ? "Recorded · 1 call" : "Skipped",
+      p ? "Recorded · 1 call" : "0 calls",
       text,
       p
         ? { writingFlags: p.lint, scope: "Writing only. Timing not recorded." }
         : "No stored run. Local Unicode cleanup still runs.",
     ],
-    ["Parse", duration(timing.parse), text, { fields: trace, claimInCents: c }],
+    [
+      "Parse",
+      "1 run · " + duration(timing.parse),
+      {
+        text,
+        recordedAliases: p?.field === "paid" && f.label ? [f.label] : [],
+      },
+      { fields: trace, claimInCents: c },
+    ],
     [
       "Payment & status",
-      duration(timing.rules),
+      "2 rules · " + duration(timing.rules),
       c,
       { issues: output.issues_found },
     ],
-    ["Route & note", duration(timing.format), output.issues_found, output],
+    [
+      "Route & note",
+      "1 run · " + duration(timing.format),
+      { claim: c, issues: output.issues_found },
+      output,
+    ],
     [
       "Kev",
-      p ? "Recorded · 3 calls" : "Skipped",
+      p ? "Recorded · 3 calls" : "0 calls",
       p
         ? {
             source: text,
@@ -420,20 +433,22 @@ function pipeline(text, r, p, f, ms) {
     " in browser · 1 local analysis · 0 network calls · " +
     (p
       ? "Historical checks shown separately"
-      : "No cached checks for this sample");
+      : "All steps on this claim ran locally");
   $("pipeline").replaceChildren();
   stages.forEach(([name, time, input, output], i) => {
     const b = document.createElement("button"),
       small = document.createElement("small");
+    b.setAttribute("aria-controls", "stage");
     b.textContent = i + 1 + " · " + name;
     small.textContent = time;
     b.append(small);
     $("pipeline").append(b);
     b.onclick = () => {
       selectedStage = i;
-      Array.from($("pipeline").children).forEach((x) =>
-        x.classList.toggle("active", x === b),
-      );
+      Array.from($("pipeline").children).forEach((x) => {
+        x.classList.toggle("active", x === b);
+        x.setAttribute("aria-pressed", String(x === b));
+      });
       $("stage").replaceChildren();
       for (const [label, value] of [
         ["Input", input],
@@ -442,6 +457,16 @@ function pipeline(text, r, p, f, ms) {
         const div = document.createElement("div"),
           code = document.createElement("pre");
         div.textContent = name + " · " + label;
+        if (value != null) {
+          const info = document.createElement("small");
+          info.textContent =
+            " · " +
+            new TextEncoder().encode(
+              typeof value === "string" ? value : JSON.stringify(value),
+            ).length +
+            " B";
+          div.append(info);
+        }
         code.textContent =
           value == null
             ? "—"

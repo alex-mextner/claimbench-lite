@@ -4,7 +4,8 @@
   "scripts": {
     "test": "node test.js",
     "lint": "oxlint *.js api tests && prettier --check *.js api tests/*.js index.html policy.json",
-    "ux-lint": "node tests/ux-lint.js"
+    "ux-lint": "node tests/ux-lint.js",
+    "ux-lint:full": "python3 tests/check_ux.py"
   },
   "devDependencies": {
     "oxlint": "1.100.0",

@@ -14,3 +14,9 @@ Model budget design: batch contextual label windows, classify input validity and
 ## Contribution checks
 
 Run npm ci, npm run lint, npm test, npx playwright install chromium and npm run ux-lint. The UX checks in tests/ux-lint.js are project-specific Playwright checks, separate from the external UX Lint tracker. The committed Rig CI catalog includes text-lint. Apply only the CI layer with rig apply commit --only ci. The ship installer runs on developer workstations. Some gates need provider access or PR metadata. Run uv run --with pytest pytest tests for the snapshot check.
+
+## Trace a decision
+
+Open [claim 1353](https://claimbench-lite.vercel.app/#1353) to see a payment whose first service line lacks an amount. Select a procedure or a number to trace its contribution. The remaining balance is diagnostic evidence, never a replacement for the missing value. The stage inspector reports local timings, serialized sample sizes and historical model observations separately. It makes no background requests to model vendors.
+
+The optional full UX gate requires an agent-tools checkout with both the source checker and browser checker. Set AGENT_TOOLS_ROOT to that checkout, provide a Playwright-compatible Chromium via UXLINT_CHROME, then run npm run ux-lint:full. The public Playwright regression suite works without this dependency.

@@ -283,6 +283,19 @@
       gap: 6px;
     }
     #pipeline button {
+      position: relative;
+    }
+    #pipeline button:not(:last-child)::after {
+      content: "›";
+      position: absolute;
+      right: 6px;
+      top: 5px;
+      font-size: 18px;
+    }
+    #pipeline button small {
+      font-size: 12px;
+    }
+    #pipeline button {
       text-align: left;
       font-size: 14px;
     }
@@ -340,7 +353,7 @@
   <div role="tooltip" id="tooltip" hidden></div>
   <main>
     <article>
-      <h3>01 / SOURCE <button id="edit">Edit text</button></h3>
+      <h3>01 / Source <button id="edit">Edit text</button></h3>
       <pre id="src"></pre>
       <textarea
         hidden
@@ -350,11 +363,11 @@
       ></textarea>
     </article>
     <article>
-      <h3>02 / EXTRACTED JSON <small>¢ cents</small></h3>
+      <h3>02 / Extracted JSON <small>¢ cents</small></h3>
       <pre id="middle"></pre>
     </article>
     <article>
-      <h3>03 / BILLER JSON</h3>
+      <h3>03 / Biller JSON</h3>
       <pre id="out"></pre>
     </article>
   </main>
