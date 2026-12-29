@@ -5,6 +5,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 1129,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   Pending: {
@@ -13,6 +14,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 1939,
+    independent: "IN PROCESS",
     contextAudit: "yes",
   },
   Authorization: {
@@ -21,6 +23,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 2841,
+    independent: "REFERRAL/AUTH",
     contextAudit: "yes",
   },
   Mismatch: {
@@ -29,6 +32,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 1041,
+    independent: "NEEDS ATTENTION",
     contextAudit: "yes",
   },
   Exception: {
@@ -37,6 +41,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 2835,
+    independent: "TO BE PAID",
     contextAudit: "yes",
   },
   Variant: {
@@ -45,6 +50,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 2952,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   Corrupt: {
@@ -53,6 +59,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 3042,
+    independent: "TO BE PAID",
     contextAudit: "yes",
   },
   "Insurance remitted": {
@@ -61,6 +68,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "yes",
     ms: 3062,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "Plan disbursement": {
@@ -69,6 +77,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "no",
     ms: 3092,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "Amount reimbursed": {
@@ -77,6 +86,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "yes",
     ms: 3097,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "Insurer payout": {
@@ -85,6 +95,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "yes",
     ms: 3064,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "Paid amt": {
@@ -93,6 +104,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "yes",
     ms: 3042,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "Paid ammount": {
@@ -101,6 +113,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 3072,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "Payment issued": {
@@ -109,6 +122,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "yes",
     ms: 3087,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "Paid by payer": {
@@ -117,6 +131,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 3065,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "Net paid": {
@@ -125,6 +140,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 3040,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "Paid amount": {
@@ -133,6 +149,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 3014,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "Total paid": {
@@ -141,6 +158,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 3003,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   Paid: {
@@ -149,6 +167,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 2980,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   Tabs: {
@@ -157,6 +176,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 2944,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   Equals: {
@@ -165,6 +185,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 2948,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   Fullwidth: {
@@ -173,6 +194,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 2974,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   Truncated: {
@@ -181,6 +203,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 2992,
+    independent: "NEEDS ATTENTION",
     contextAudit: "no",
   },
   Duplicate: {
@@ -189,6 +212,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "yes",
     ms: 2998,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "Check only": {
@@ -197,6 +221,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 2875,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "Zero match": {
@@ -205,6 +230,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "no",
     ms: 2813,
+    independent: "NEEDS ATTENTION",
     contextAudit: "yes",
   },
   "Zero gap": {
@@ -213,6 +239,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 2758,
+    independent: "NEEDS ATTENTION",
     contextAudit: "yes",
   },
   "Denied line": {
@@ -221,6 +248,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 2890,
+    independent: "TO BE PAID",
     contextAudit: "yes",
   },
   Finalised: {
@@ -229,6 +257,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "no",
     ms: 2937,
+    independent: "TO BE PAID",
     contextAudit: "yes",
   },
   "Negative auth": {
@@ -237,6 +266,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 2911,
+    independent: "NEEDS ATTENTION",
     contextAudit: "yes",
   },
   Records: {
@@ -245,6 +275,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 2851,
+    independent: "NEEDS ATTENTION",
     contextAudit: "yes",
   },
   Processing: {
@@ -253,6 +284,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 2757,
+    independent: "IN PROCESS",
     contextAudit: "yes",
   },
   Random: {
@@ -261,6 +293,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "no",
     ms: 2724,
+    independent: "TO BE PAID",
     contextAudit: "yes",
   },
   Multiple: {
@@ -269,6 +302,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 2875,
+    independent: "NEEDS ATTENTION",
     contextAudit: "yes",
   },
   Fractions: {
@@ -277,6 +311,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 2990,
+    independent: "NEEDS ATTENTION",
     contextAudit: "yes",
   },
   NBSP: {
@@ -285,6 +320,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 3186,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   Comma: {
@@ -293,6 +329,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 3073,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   Empty: {
@@ -301,6 +338,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 2890,
+    independent: "TO BE PAID",
     contextAudit: "yes",
   },
   "Mixed script": {
@@ -309,6 +347,7 @@ globalThis.snapshot = {
     field: "paid",
     audit: "no",
     ms: 3081,
+    independent: "TO BE PAID",
     contextAudit: "no",
   },
   "No lines": {
@@ -317,6 +356,7 @@ globalThis.snapshot = {
     field: "unknown",
     audit: "yes",
     ms: 2816,
+    independent: "NEEDS ATTENTION",
     contextAudit: "yes",
   },
 };

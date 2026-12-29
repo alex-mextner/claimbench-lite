@@ -303,16 +303,22 @@ function draw() {
     $("methods").append(b);
   });
   $("details").textContent = p
-    ? "Kev with full rules · trigram route: " +
+    ? "Independent Kev route: " +
+      p.independent +
+      (p.independent === o.follow_up_reason
+        ? " · matches selection. "
+        : " · disagrees with selection. ") +
+      "Earlier yes/no audit of trigrams: " +
       (p.contextAudit === "yes" ? "agrees" : "disagrees") +
       ". " +
       (f.label
         ? "Candidate label: " + f.label + " → " + p.field + ". "
         : "No label override requested. ") +
-      (p.contextAudit !== "yes" ||
+      (o.issues_found.length > 0 ||
+      p.independent !== o.follow_up_reason ||
       p.valid !== "yes" ||
       r.trace.some((t) => t.problem || t.field === "unknown")
-        ? "Escalate for context review before automation. "
+        ? "Next step: send disputed evidence for contextual review. No text sent. "
         : "No additional review signal. ") +
       "Text-lint: " +
       p.lint +

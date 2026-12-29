@@ -30,3 +30,9 @@ To reproduce the second pass, run bench.py with KEV_TOKEN and no existing audit-
 ## Evidence for inferred labels
 
 Character trigram Dice retrieves likely labels. For an inferred payment check the nearest edit-distance class, negative wording, currency syntax, one unresolved candidate, claim scope and agreement with the other level. A suggested synonym can supply semantic evidence when spelling differs. Agreement cannot prove two fields were not exchanged, especially with equal values. Review ambiguous cases and keep the original label.
+
+## Independent decision before escalation
+
+Run independent.py with the local KEV_TOKEN before regenerating snapshot.js. This pass removes the proposed output, never supplies the expected route and asks Kev to select one of four destinations. The input still contains normalized facts and computed equality, so this checks routing, not raw extraction.
+
+Kev selected the expected route in 33 of 40 cases. The hybrid parser matched 38. They agreed on 31, all correct within this development set. Among nine disagreements, Kev caught two parser errors and would have changed seven correct answers. The demo flags disagreement for contextual review while preserving hard billing checks. No generative model receives the source.

@@ -18,6 +18,10 @@ async function check() {
       assert.equal(await page.locator("#pick option").count(), 5040);
       assert.equal(await page.locator("#quick").count(), 0);
       assert.ok((await page.locator("#pick").boundingBox()).width < 330);
+      assert.match(
+        await page.locator("#details").innerText(),
+        /Independent Kev route: TO BE PAID/,
+      );
       const score = page.locator("#src em").filter({ hasText: "83%" });
       await score.hover();
       assert.match(
