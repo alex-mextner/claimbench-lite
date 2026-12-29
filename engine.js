@@ -1,0 +1,206 @@
+const base =
+  "Claim #: AX42\nStatus: Paid\nCheck amount: $4100\nPaid amount: $56.92\nProcedure: 99214 | Paid: 36.92\nProcedure: 85025 | Paid: 20.00";
+const samples = {
+  Balanced: base,
+  Mismatch: base.replace("36.92", "36.91"),
+  Pending: "Claim: P12\nStatus: Pending\nReason: Under review",
+  Authorization: "Claim: D12\nStatus: Denied\nReason: Missing authorization",
+  Exception: base + "\nProcedure: J3590 | Status: Denied | Paid: 0",
+  Variant: base.replace("Paid amount", "Payment amunt"),
+  Corrupt: "??? \uFFFD",
+};
+const labels = {
+  claim: ["claim", "claim number", "claim id"],
+  status: ["status", "claim status"],
+  paid: ["paid", "paid amount", "payment amount", "amount paid", "total paid"],
+  allowed: ["allowed", "allowed amount"],
+  patient: ["patient responsibility", "patient responsibility amount"],
+  code: ["procedure", "procedure code", "cpt"],
+  reason: ["reason", "denial reason"],
+  check: ["check amount", "check number", "check date"],
+};
+// Pad both ends so short labels and word boundaries contribute to the trigram set.
+function grams(s) {
+  return new Set(
+    ("  " + s + "  ")
+      .match(/(?=(...))/g)
+      ?.map((_, i) => ("  " + s + "  ").slice(i, i + 3)),
+  );
+}
+// Compare each class by its best Dice score. Reject close runners-up to avoid guessing.
+function classify(s) {
+  let top = 0,
+    key = "unknown",
+    second = 0;
+  const a = grams(s);
+  for (const [k, names] of Object.entries(labels)) {
+    let score = Math.max(
+      ...names.map((n) => {
+        const b = grams(n);
+        return (2 * [...a].filter((x) => b.has(x)).length) / (a.size + b.size);
+      }),
+    );
+    if (score > top) {
+      second = top;
+      top = score;
+      key = k;
+    } else second = Math.max(second, score);
+  }
+  return [top >= 0.74 && top - second > 0.09 ? key : "unknown", top];
+}
+// Reject fractions of a cent instead of rounding a malformed amount into a match.
+function cents(s) {
+  const m = /^\$?(\d{1,9}|\d{1,3}(?:,\d{3}){1,2})(?:\.(\d{1,2}))?$/.exec(s);
+  return m
+    ? Number(m[1].replaceAll(",", "")) * 100 +
+        Number((m[2] || "").padEnd(2, "0"))
+    : null;
+}
+const usd = (n) =>
+  "$" + Math.floor(n / 100) + "." + String(n % 100).padStart(2, "0");
+// A procedure starts a new scope. Later amounts belong to that line until the next code.
+function parse(raw, aliases = {}) {
+  let c = { lines: [] },
+    r = c,
+    errors = [],
+    trace = [];
+  let text = raw
+    .slice(0, 32000)
+    .normalize("NFKC")
+    .replaceAll("â€“", "-")
+    .replaceAll("Â ", " ");
+  if (!text.trim() || raw.length > 32000 || /[\uFFFD\u0000]/.test(text))
+    errors.push("Missing, oversized or damaged input");
+  for (let part of text.split(/[\n|;\t]/)) {
+    if (!part.trim()) continue;
+    const m = /^([^:=]{1,64})[:=](.+)$/.exec(part.trim());
+    if (!m) {
+      errors.push("Unreadable field");
+      continue;
+    }
+    let name = m[1]
+      .toLowerCase()
+      .replace(/[^a-z ]/g, "")
+      .trim()
+      .replace(/ +/g, " ");
+    let [k, score] = classify(name),
+      v = m[2].trim();
+    if (
+      Object.hasOwn(aliases, name) &&
+      Object.hasOwn(labels, aliases[name]) &&
+      score < 1
+    ) {
+      k = aliases[name];
+      score = 1;
+    }
+    trace.push([k, Math.round(score * 100)]);
+    if (k === "unknown") {
+      errors.push("Unknown field");
+      continue;
+    }
+    // A single check can cover many claims. Its total is never part of this reconciliation.
+    if (k === "check") continue;
+    if (k === "code") {
+      r = {};
+      c.lines.push(r);
+    }
+    if (k in r) {
+      errors.push("Repeated field");
+      continue;
+    }
+    if (["paid", "allowed", "patient"].includes(k)) {
+      v = cents(v);
+      if (v === null) errors.push("Invalid money");
+    }
+    if (k === "status") v = v.toUpperCase().replace("FINALISED", "FINALIZED");
+    r[k] = v;
+  }
+  return { c, errors, trace };
+}
+const auth = (s) =>
+  /^(missing authorization|authorization missing|unauthenticated services)$/i.test(
+    s,
+  );
+const rules = [
+  function status(c, e) {
+    if (!c.claim) e.push("Missing claim ID");
+    for (let r of [c, ...c.lines]) {
+      if (r.code === "J3590" && r.status === "DENIED") continue;
+      let s = r === c ? r.status : r.status || "UNSPECIFIED";
+      if (s === "DENIED")
+        e.push(
+          (r.code || "Claim") + " denied. " + (r.reason || "Verify reason"),
+        );
+      else if (s === "PENDING") {
+        if (!/^(under review|in progress|processing)$/i.test(r.reason))
+          e.push("Review pending reason. " + (r.reason || "Missing"));
+      } else if (!["PAID", "FINALIZED"].includes(s) && !(r !== c && !r.status))
+        e.push("Verify status");
+    }
+  },
+  // Incomplete input is a verification failure, not evidence of a monetary difference.
+  function money(c, e) {
+    if (!["PAID", "FINALIZED"].includes(c.status)) return;
+    if (
+      c.paid == null ||
+      !c.lines.length ||
+      c.lines.some((x) => x.paid == null)
+    )
+      e.push("Cannot verify payment");
+    else if (!e.some((x) => /field|input|money/.test(x))) {
+      const total = c.lines.reduce((a, x) => a + x.paid, 0);
+      if (total !== c.paid)
+        e.push(
+          "Claim paid " +
+            usd(c.paid) +
+            " differs from line total " +
+            usd(total),
+        );
+    }
+    if (
+      c.paid === 0 &&
+      (c.allowed == null || c.patient == null || c.allowed !== c.patient)
+    )
+      e.push("Verify allowed and patient responsibility");
+  },
+];
+// Keep routing deterministic even when a model suggests a label.
+function analyze(raw, aliases) {
+  const { c, errors, trace } = parse(raw, aliases);
+  for (let rule of rules) rule(c, errors);
+  const issues_found = [...new Set(errors)];
+  let bad = issues_found.length > 0;
+  let follow_up_reason = bad
+    ? c.status === "DENIED" && auth(c.reason)
+      ? "REFERRAL/AUTH"
+      : "NEEDS ATTENTION"
+    : c.status === "PENDING"
+      ? "IN PROCESS"
+      : "TO BE PAID";
+  let note = [
+    "Claim#",
+    c.claim,
+    c.status,
+    c.lines.some((x) => x.code === "J3590" && x.status === "DENIED")
+      ? "J3590 denial ignored."
+      : "",
+    ...issues_found,
+    c.paid != null ? "Paid " + usd(c.paid) : "",
+    ...c.lines.map((x) => x.code + " " + (x.paid != null ? usd(x.paid) : "")),
+  ]
+    .join(" ")
+    .replace(/[^a-zA-Z0-9 #$.,:()/-]/g, " ")
+    .replace(/ +/g, " ")
+    .trim()
+    .slice(0, 480);
+  const output = {
+    issues_found,
+    follow_up_reason,
+    follow_up_date: bad ? "" : "+4w",
+    note,
+  };
+  if (bad !== !output.follow_up_date || !note || note.length > 480)
+    throw Error("Invalid result");
+  return { output, c, trace };
+}
+if (typeof module !== "undefined") module.exports = { analyze, samples };

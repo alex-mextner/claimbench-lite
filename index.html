@@ -1,0 +1,156 @@
+<!doctype html><meta charset="utf-8" /><meta
+  name="viewport"
+  content="width=device-width, initial-scale=1"
+/><title>Claimbench / Local lab</title>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    background: #f3f4ef;
+    color: #153732;
+    font: 16px system-ui;
+    margin: 5% auto;
+    width: min(92%, 1120px);
+  }
+  header,
+  main {
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  header {
+    border-bottom: 1px solid #afbbb5;
+    padding-bottom: 16px;
+    font: bold 13px monospace;
+  }
+  h1 {
+    font-size: clamp(38px, 6vw, 76px);
+    letter-spacing: -0.06em;
+    margin: 32px 0 0;
+  }
+  p {
+    line-height: 1.55;
+  }
+  button,
+  input,
+  select {
+    padding: 10px 14px;
+    background: white;
+    color: inherit;
+    border: 1px solid #ccd4cd;
+    border-radius: 20px;
+    margin: 3px;
+    cursor: pointer;
+  }
+  button:hover,
+  .active {
+    background: #16473f;
+    color: white;
+  }
+  section {
+    flex: 1 1 340px;
+    min-width: 0;
+  }
+  textarea,
+  pre {
+    width: 100%;
+    border: 0;
+    background: white;
+    padding: 22px;
+    line-height: 1.7;
+    border-radius: 14px;
+    min-height: 295px;
+    font: 15px/1.7 monospace;
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  pre {
+    background: #113b35;
+    color: #defbe4;
+  }
+  h3 {
+    font-size: 13px;
+    letter-spacing: 0.1em;
+  }
+  summary {
+    cursor: pointer;
+    margin: 20px 0;
+  }
+  b {
+    color: #217561;
+  }
+  a {
+    color: inherit;
+  }
+</style>
+<header>
+  ◈ CLAIMBENCH / 01
+  <a href="https://github.com/alex-mextner/claimbench-lite">Source ↗</a>
+</header>
+<h1>Does the claim add up?</h1>
+<p>
+  Try a synthetic case or edit a line amount. Processing stays in this tab. Use
+  fictional data only.
+</p>
+<nav id="cases"></nav>
+<main>
+  <section>
+    <h3>01 / SOURCE TEXT</h3>
+    <textarea maxlength="32000" spellcheck="false" id="src"></textarea>
+  </section>
+  <section>
+    <h3>02 / BILLER JSON &nbsp; <b id="ms"></b></h3>
+    <pre id="out"></pre>
+  </section>
+</main>
+<details open>
+  <summary>Field matches &amp; normalized data · cents</summary>
+  <div id="log"></div>
+  <p>Teach a label for this tab only. Enter a field name without its value.</p>
+  <input id="label" placeholder="e.g. insurer remitted" /><select
+    id="field"
+  ></select
+  ><button id="add">Add alias</button>
+  <pre id="data"></pre>
+</details>
+<p>
+  Experimental parser · one label per line or pipe · similarity scores are not
+  probabilities · no clinical or billing use.
+</p>
+<script src="engine.js"></script>
+<script>
+  const el = (id) => document.getElementById(id),
+    aliases = Object.create(null);
+  function run() {
+    let start = performance.now(),
+      r = analyze(el("src").value, aliases);
+    el("ms").textContent = (performance.now() - start).toFixed(2) + " ms";
+    el("out").textContent = JSON.stringify(r.output, null, 2);
+    el("data").textContent = JSON.stringify(r.c, null, 2);
+    el("log").textContent = r.trace.map((x) => x.join(" ")).join(" · ");
+  }
+  for (let [name, s] of Object.entries(samples)) {
+    let b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => {
+      document
+        .querySelectorAll("nav button")
+        .forEach((x) => (x.className = ""));
+      b.className = "active";
+      el("src").value = s;
+      run();
+    };
+    el("cases").append(b);
+  }
+  for (let k of Object.keys(labels)) el("field").add(new Option(k, k));
+  el("add").onclick = () => {
+    let n = el("label").value.trim().toLowerCase();
+    if (/^[a-z ]{2,64}$/.test(n)) aliases[n] = el("field").value;
+    run();
+  };
+  el("src").oninput = run;
+  document.querySelector("nav button").click();
+</script>
