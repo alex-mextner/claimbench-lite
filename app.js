@@ -500,11 +500,9 @@ function pipeline(text, r, p, f, ms) {
   const stages = [
     [
       "Text-lint",
-      p ? "Recorded · 1 call" : "0 calls",
+      "0 calls",
       text,
-      p
-        ? { writingFlags: p.lint, scope: "Writing only. Timing not recorded." }
-        : "No stored run. Local Unicode cleanup still runs.",
+      "No stored run. Local Unicode cleanup still runs.",
     ],
     [
       "Parse",
@@ -573,10 +571,10 @@ function pipeline(text, r, p, f, ms) {
       if (!data) continue;
       const [answer, elapsed, sent, received] = data;
       const stage = stages[slot];
-      const earlier = p ? stage[3] : undefined;
+      const earlier = p && slot === 4 ? stage[3] : undefined;
       stage[1] =
         "Recorded × " +
-        (1 + (p ? (slot === 4 ? 3 : 1) : 0)) +
+        (1 + (p && slot === 4 ? 3 : 0)) +
         " · " +
         elapsed +
         " ms last";
