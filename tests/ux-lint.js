@@ -41,6 +41,23 @@ async function check() {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
+      await page.locator("#pick").selectOption("1352");
+      const calc = page.locator("#math");
+      assert.match(await calc.innerText(), /800[.]10/);
+      assert.match(await calc.innerText(), /132[.]09 unexplained/);
+      await calc.locator("span").first().hover();
+      for (const panel of ["src", "middle", "out"])
+        assert.ok(await page.locator("#" + panel + " .hit").count());
+      await page.locator("#pipeline button").nth(5).click();
+      assert.match(
+        await page.locator("#stage").innerText(),
+        /No remote request/,
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
       assert.deepEqual(errors, []);
       await page.close();
     }

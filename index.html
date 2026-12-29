@@ -159,21 +159,6 @@
       margin: 10px 0;
       color: #3a645b;
     }
-    #explain {
-      background: #13473e;
-      color: #fff;
-      padding: 14px 18px;
-      border-radius: 12px;
-    }
-    #methods button {
-      flex: 1;
-      text-align: left;
-      min-width: 180px;
-    }
-    #methods small {
-      display: block;
-      color: inherit;
-    }
     summary {
       font-weight: bold;
     }
@@ -253,6 +238,77 @@
         width: 100%;
       }
     }
+    #rule {
+      display: flex;
+      gap: 12px;
+      align-items: start;
+      border-top: 1px solid #cedbd4;
+      padding-top: 14px;
+    }
+    #rule svg {
+      flex: none;
+    }
+    .calc,
+    #stage {
+      border: 1px solid #d9e3dc;
+      background: white;
+      border-radius: 14px;
+      margin: 15px 0;
+      padding: 18px;
+    }
+    .calc h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+    #math {
+      font-size: 16px;
+      margin-bottom: 14px;
+    }
+    #math span {
+      display: inline-block;
+      margin: 4px 0;
+      background: #eef4ef;
+      padding: 5px 9px;
+    }
+    #math .error {
+      background: #ffded8;
+    }
+    #math strong {
+      display: block;
+      margin-top: 10px;
+    }
+    #pipeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 6px;
+    }
+    #pipeline button {
+      text-align: left;
+      font-size: 14px;
+    }
+    #pipeline small {
+      display: block;
+      color: inherit;
+    }
+    #stage {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    #stage pre {
+      font-size: 13px;
+      max-height: 280px;
+      overflow: auto;
+      padding: 6px 0;
+    }
+    #stage div {
+      min-width: 0;
+    }
+    @media (max-width: 700px) {
+      #stage {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
   <header>
     ◈ CLAIMBENCH / CLAIM EXPLORER
@@ -307,12 +363,57 @@
     and field context. Red fields need review. Hover or tap a score for
     evidence.</small
   >
-  <div id="math"></div>
-  <div id="explain"></div>
-  <h2>Compare this claim</h2>
-  <p id="expected"></p>
-  <div id="methods" class="bar"></div>
-  <p id="details"></p>
+  <section class="calc">
+    <h2>Payment reconciliation</h2>
+    <div id="math"></div>
+    <div id="rule">
+      <svg
+        aria-hidden="true"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.7"
+      >
+        <path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20" />
+      </svg>
+      <div id="explain"></div>
+    </div>
+  </section>
+  <section>
+    <h2>How this claim was processed</h2>
+    <p id="summary"></p>
+    <div id="pipeline"></div>
+    <div id="stage"></div>
+    <p id="details"></p>
+  </section>
+  <details>
+    <summary>What the billing workflow requires</summary>
+    <p>
+      Read a single copied claim and its procedure rows. Return a JSON record
+      with actionable issues, a follow-up queue and date, and a short plain-text
+      note. Keep the note within 480 characters. Empty input needs review.
+    </p>
+    <p>
+      For paid or finalized claims, reconcile insurer payments in cents. One
+      check may settle multiple claims. When the insurer pays zero, compare the
+      allowed sum with the patient share. Report missing data separately from
+      arithmetic differences.
+    </p>
+    <p>
+      Review denials on both the claim and its lines. Note the J3590 exception.
+      Missing authorization on a denied claim belongs in the authorization
+      queue. Other issues require immediate attention with no scheduled date.
+      Routine pending and clean settled claims each have their own four-week
+      queue.
+    </p>
+    <p>
+      The design target is ten seconds per claim with independently testable
+      rules. Label scores, the calculation panel, evidence traces and the book
+      icon are features of this demo.
+    </p>
+  </details>
   <details>
     <summary>About the dataset and release criteria</summary>
     <p>

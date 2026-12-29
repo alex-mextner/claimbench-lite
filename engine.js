@@ -260,9 +260,21 @@ const rules = [
       c.paid == null ||
       !c.lines.length ||
       c.lines.some((x) => x.paid == null)
-    )
-      e.push("Cannot verify payment");
-    else if (!e.some((x) => /field|input|money/.test(x))) {
+    ) {
+      const missing = c.lines.filter((l) => l.paid == null).map((l) => l.code);
+      e.push(
+        "Cannot verify payment: " +
+          [
+            c.paid == null ? "missing claim total" : "",
+            !c.lines.length ? "no line items" : "",
+            missing.length
+              ? "missing or invalid paid amount for " + missing.join(", ")
+              : "",
+          ]
+            .filter(Boolean)
+            .join("; "),
+      );
+    } else if (!e.some((x) => /field|input|money/.test(x))) {
       const total = c.lines.reduce((a, x) => a + x.paid, 0);
       if (total !== c.paid)
         e.push(
@@ -281,8 +293,11 @@ const rules = [
 ];
 // Keep routing deterministic even when a model suggests a label.
 function analyze(raw, aliases) {
+  const start = performance.now();
   const { c, errors, trace } = parse(raw, aliases);
+  const parsed = performance.now();
   for (let rule of rules) rule(c, errors);
+  const checked = performance.now();
   const issues_found = [...new Set(errors)];
   let bad = issues_found.length > 0;
   let follow_up_reason = bad
@@ -316,7 +331,18 @@ function analyze(raw, aliases) {
   };
   if (bad !== !output.follow_up_date || !note || note.length > 480)
     throw Error("Invalid result");
-  return { output, c, trace };
+  const end = performance.now();
+  return {
+    output,
+    c,
+    trace,
+    timing: {
+      parse: parsed - start,
+      rules: checked - parsed,
+      format: end - checked,
+      total: end - start,
+    },
+  };
 }
 if (typeof module !== "undefined") module.exports = { analyze, samples };
 

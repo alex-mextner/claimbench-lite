@@ -2,7 +2,6 @@ const $ = (id) => document.getElementById(id);
 const catalog = buildCatalog(fixtures);
 let index = 0,
   visible = [],
-  mode = 1,
   custom = null,
   pinned = null;
 const hint = $("hint").textContent;
@@ -43,6 +42,8 @@ panels.onclick = (e) => {
   pinned = pinned === s ? null : s;
   highlight(pinned);
 };
+for (const event of ["onmouseover", "onmouseleave", "onclick"])
+  $("math")[event] = panels[event];
 function hideTip() {
   $("tooltip").hidden = true;
 }
@@ -204,21 +205,14 @@ function draw() {
   const f = catalog[index],
     text = custom ?? f.text,
     p = custom === null ? snapshot[f.name] : null;
-  if (!p && mode === 0) mode = 1;
+  const start = performance.now();
   const options = {};
   if (p?.field === "paid" && f.label) options[f.label.toLowerCase()] = "paid";
-  const runs = [
-    p ? analyze(text, options) : null,
-    analyze(text),
-    analyze(text, { exactOnly: true }),
-  ];
-  const r = runs[mode],
+  const r = analyze(text, options),
+    ms = performance.now() - start,
     c = r.c,
     o = r.output;
-  $("case").textContent =
-    custom === null
-      ? f.name + " · " + ["Kev-assisted", "Trigrams", "Exact labels"][mode]
-      : "Edited text · local analysis";
+  $("case").textContent = custom === null ? f.name : "Edited claim";
   renderSource(text, r);
   const paths = r.trace
     .filter((t) => t.field !== "check" && t.field !== "unknown")
@@ -234,7 +228,8 @@ function draw() {
     if (/Invalid money/.test(issue)) return ["invalid", ...broken];
     if (/field|input/.test(issue)) return ["invalid"];
     if (/responsibility/.test(issue)) return ["paid", "patient", "allowed"];
-    if (/payment|line total/.test(issue)) return ["status", ...money];
+    if (/payment|line total/.test(issue))
+      return ["status", ...money, ...paths.filter((x) => x.endsWith(".code"))];
     if (/claim ID/.test(issue)) return ["claim"];
     return statuses;
   }
@@ -256,74 +251,216 @@ function draw() {
     new Set(o.issues_found.map((_, i) => "issues_found." + i)),
     c,
   );
-  const amounts = c.lines.map((x) => x.paid);
-  $("math").textContent =
-    c.paid != null && amounts.length && amounts.every((x) => x != null)
-      ? "Claim " +
-        usd(c.paid) +
-        " · Lines " +
-        amounts.map(usd).join(" + ") +
-        " = " +
-        usd(amounts.reduce((a, b) => a + b, 0))
-      : "";
-  $("explain").textContent = {
-    "TO BE PAID":
-      "Rule 2.a assigns “TO BE PAID” to paid or finalized claims with no issues. It schedules a four-week follow-up. The source status stays unchanged. Confirm this potentially confusing label with the billing team.",
-    "IN PROCESS": "Routine pending reason. Check again in four weeks.",
-    "REFERRAL/AUTH": "The claim was denied for authorization. Review now.",
-    "NEEDS ATTENTION": "Review now. See issues_found for the reason.",
-  }[o.follow_up_reason];
-  $("expected").textContent =
-    custom === null
-      ? "Expected route: " +
-        f.route +
-        ". Select a method to update all three panels."
-      : "Edited text has no reference route.";
-  $("methods").replaceChildren();
-  ["Kev-assisted", "Trigrams", "Exact labels"].forEach((name, i) => {
+  reconciliation(c, o);
+  pipeline(text, r, p, f, ms);
+}
+// Never fill in an absent amount from the residual. A residual may cover several missing rows.
+function reconciliation(c, o) {
+  const box = $("math");
+  box.replaceChildren();
+  const missing = [],
+    ids = ["paid"];
+  let sum = 0,
+    known = 0;
+  c.lines.forEach((line, i) => {
+    const path = "lines." + i + ".",
+      label = line.code || "Line " + (i + 1);
+    if (i) box.append(" + ");
+    ids.push(path + "paid", path + "code");
+    if (line.paid == null) missing.push(label);
+    else {
+      sum += line.paid;
+      known++;
+    }
+    mark(
+      box,
+      label + " · " + (line.paid == null ? "?" : usd(line.paid)),
+      [path + "code", path + "paid"],
+      line.paid == null ? "error" : "",
+    );
+  });
+  if (!c.lines.length) box.append("No service lines supplied.");
+  const row = document.createElement("strong");
+  box.append(row);
+  const gap = c.paid == null ? null : c.paid - sum;
+  mark(
+    row,
+    c.paid == null ? "Claim total unavailable" : "Claim " + usd(c.paid),
+    ["paid"],
+  );
+  if (known) {
+    row.append(" − ");
+    mark(
+      row,
+      (missing.length ? "Known lines " : "Lines ") + usd(sum),
+      ids.slice(1),
+    );
+    if (gap !== null) {
+      row.append(" = ");
+      mark(
+        row,
+        (gap < 0 ? "−" : "") +
+          usd(Math.abs(gap)) +
+          (missing.length
+            ? " unexplained"
+            : gap
+              ? " difference"
+              : " · balanced"),
+        ids,
+        gap || missing.length ? "error" : "",
+      );
+    }
+  }
+  if (c.paid === 0) {
+    box.append(document.createElement("br"));
+    mark(box, "Allowed " + (c.allowed == null ? "?" : usd(c.allowed)), [
+      "allowed",
+    ]);
+    box.append(" vs ");
+    mark(
+      box,
+      "Patient responsibility " + (c.patient == null ? "?" : usd(c.patient)),
+      ["patient"],
+    );
+  }
+  if (c.paid == null || !known)
+    box.append(" · A difference cannot be calculated.");
+  const check = $("src").querySelector('[data-ids="check"]');
+  if (check) {
+    box.append(document.createElement("br"));
+    mark(box, "Check excluded · one check may cover multiple claims", [
+      "check",
+    ]);
+  }
+  const issues = o.issues_found;
+  let why = issues.join(". ");
+  if (missing.length)
+    why =
+      "Verify the paid amount for " +
+      missing.join(", ") +
+      ". The remaining balance cannot be assigned to a procedure without source evidence. " +
+      issues.filter((x) => !x.startsWith("Cannot verify")).join(". ");
+  else if (issues.some((x) => x.includes("differs")))
+    why += ". Compare the line entries with the remittance before posting.";
+  else if (o.follow_up_reason === "IN PROCESS")
+    why =
+      "The payer is still processing this claim. Check again in four weeks.";
+  else if (o.follow_up_reason === "TO BE PAID")
+    why =
+      "Paid and finalized claims with no unresolved issues enter a four-week follow-up queue. Its name does not change the payer status.";
+  else if (o.follow_up_reason === "REFERRAL/AUTH")
+    why += ". Verify authorization before resubmitting.";
+  else if (issues.length)
+    why += ". Confirm the source details before routing automatically.";
+  $("explain").textContent =
+    "Routing rule · " + o.follow_up_reason + " — " + why;
+}
+const duration = (ms) => (ms < 0.01 ? "<0.01 ms" : ms.toFixed(2) + " ms");
+let selectedStage = 2;
+function pipeline(text, r, p, f, ms) {
+  const { c, trace, output, timing } = r;
+  const review =
+    output.issues_found.length ||
+    (p && p.independent !== output.follow_up_reason);
+  const stages = [
+    [
+      "Text-lint",
+      p ? "Recorded · 1 call" : "Skipped",
+      text,
+      p
+        ? { writingFlags: p.lint, scope: "Writing only. Timing not recorded." }
+        : "No stored run. Local Unicode cleanup still runs.",
+    ],
+    ["Parse", duration(timing.parse), text, { fields: trace, claimInCents: c }],
+    [
+      "Payment & status",
+      duration(timing.rules),
+      c,
+      { issues: output.issues_found },
+    ],
+    ["Route & note", duration(timing.format), output.issues_found, output],
+    [
+      "Kev",
+      p ? "Recorded · 3 calls" : "Skipped",
+      p
+        ? {
+            source: text,
+            candidate: f.label || null,
+            context:
+              "Two audits of the local proposal and one independent decision with the proposal withheld. Recorded for the original parser.",
+          }
+        : "No stored model run for this text.",
+      p
+        ? {
+            field: p.field,
+            firstAudit: p.audit,
+            firstCallMs: p.ms,
+            contextAudit: p.contextAudit,
+            independent: p.independent,
+          }
+        : "Local checks only",
+    ],
+    [
+      "Jev",
+      "0 calls",
+      null,
+      "No remote request in this run. The optional endpoint accepts original fixture IDs only.",
+    ],
+    [
+      "LLM",
+      "0 calls",
+      null,
+      review
+        ? "Review flagged. No automatic submission."
+        : "No generative call configured.",
+    ],
+  ];
+  $("summary").textContent =
+    duration(ms) +
+    " in browser · 1 local analysis · 0 network calls · " +
+    (p
+      ? "Historical checks shown separately"
+      : "No cached checks for this sample");
+  $("pipeline").replaceChildren();
+  stages.forEach(([name, time, input, output], i) => {
     const b = document.createElement("button"),
-      result = runs[i]?.output.follow_up_reason;
-    b.textContent = name;
-    b.classList.toggle("active", i === mode);
-    b.disabled = !runs[i];
-    const sub = document.createElement("small");
-    sub.textContent = result
-      ? result +
-        (custom !== null
-          ? ""
-          : result === f.route
-            ? " · matches"
-            : " · differs")
-      : "No recorded prediction";
-    b.append(sub);
+      small = document.createElement("small");
+    b.textContent = i + 1 + " · " + name;
+    small.textContent = time;
+    b.append(small);
+    $("pipeline").append(b);
     b.onclick = () => {
-      mode = i;
-      draw();
+      selectedStage = i;
+      Array.from($("pipeline").children).forEach((x) =>
+        x.classList.toggle("active", x === b),
+      );
+      $("stage").replaceChildren();
+      for (const [label, value] of [
+        ["Input", input],
+        ["Output", output],
+      ]) {
+        const div = document.createElement("div"),
+          code = document.createElement("pre");
+        div.textContent = name + " · " + label;
+        code.textContent =
+          value == null
+            ? "—"
+            : typeof value === "string"
+              ? value
+              : JSON.stringify(value, null, 2);
+        div.append(code);
+        $("stage").append(div);
+      }
     };
-    $("methods").append(b);
+    if (i === selectedStage) b.click();
   });
   $("details").textContent = p
     ? "Independent Kev route: " +
       p.independent +
-      (p.independent === o.follow_up_reason
-        ? " · matches selection. "
-        : " · disagrees with selection. ") +
-      "Earlier yes/no audit of trigrams: " +
-      (p.contextAudit === "yes" ? "agrees" : "disagrees") +
-      ". " +
-      (f.label
-        ? "Candidate label: " + f.label + " → " + p.field + ". "
-        : "No label override requested. ") +
-      (o.issues_found.length > 0 ||
-      p.independent !== o.follow_up_reason ||
-      p.valid !== "yes" ||
-      r.trace.some((t) => t.problem || t.field === "unknown")
-        ? "Next step: send disputed evidence for contextual review. No text sent. "
-        : "No additional review signal. ") +
-      "Text-lint: " +
-      p.lint +
-      " writing flags, excluded from billing rules."
-    : "Local methods only. No model prediction was recorded for this input.";
+      (p.independent === output.follow_up_reason
+        ? " · agrees with the combined result."
+        : " · disagreement requires review.")
+    : "";
 }
 function selectCase(i) {
   index = i;
