@@ -68,12 +68,10 @@ module.exports = async (req, res) => {
       }),
     });
     if (!response.ok)
-      return res
-        .status(502)
-        .json({
-          upstream: response.status,
-          code: (await response.json()).error?.code,
-        });
+      return res.status(502).json({
+        upstream: response.status,
+        code: (await response.json()).error?.code,
+      });
     const { answers: a } = await response.json();
     const result = {
       audit: a.audit.choice,

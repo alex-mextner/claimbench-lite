@@ -29,24 +29,25 @@ function grams(s) {
 }
 // Compare each class by its best Dice score. Reject close runners-up to avoid guessing.
 function classify(s) {
-  let top = 0,
+  let closest = "",
+    top = 0,
     key = "unknown",
     second = 0;
   const a = grams(s);
   for (const [k, names] of Object.entries(labels)) {
-    let score = Math.max(
-      ...names.map((n) => {
-        const b = grams(n);
-        return (2 * [...a].filter((x) => b.has(x)).length) / (a.size + b.size);
-      }),
-    );
+    const scores = names.map((n) => {
+      const b = grams(n);
+      return (2 * [...a].filter((x) => b.has(x)).length) / (a.size + b.size);
+    });
+    const score = Math.max(...scores);
     if (score > top) {
+      closest = names[scores.indexOf(score)];
       second = top;
       top = score;
       key = k;
     } else second = Math.max(second, score);
   }
-  return [top >= 0.74 && top - second > 0.09 ? key : "unknown", top];
+  return [top >= 0.74 && top - second > 0.09 ? key : "unknown", top, closest];
 }
 // Reject fractions of a cent instead of rounding a malformed amount into a match.
 function cents(s) {
@@ -83,7 +84,8 @@ function parse(raw, aliases = {}) {
       .replace(/[^a-z ]/g, "")
       .trim()
       .replace(/ +/g, " ");
-    let [k, score] = classify(name),
+    let [k, score, closest] = classify(name),
+      assisted = false,
       v = m[2].trim();
     if (aliases.exactOnly && score < 1) k = "unknown";
     if (
@@ -92,9 +94,24 @@ function parse(raw, aliases = {}) {
       score < 1
     ) {
       k = aliases[name];
-      score = 1;
+      // A model can change the mapping, never the measured spelling similarity.
+      assisted = true;
     }
-    trace.push([k, Math.round(score * 100)]);
+    trace.push({
+      source: m[1].trim(),
+      closest,
+      field: k,
+      assisted,
+      scope:
+        k === "check"
+          ? "Check"
+          : k === "code"
+            ? "Line " + (c.lines.length + 1)
+            : r === c
+              ? "Claim"
+              : "Line " + c.lines.length,
+      percent: score === 1 ? 100 : Math.min(99, Math.round(score * 100)),
+    });
     if (k === "unknown") {
       errors.push("Unknown field");
       continue;

@@ -108,6 +108,15 @@
 </main>
 <h3 id="math"></h3>
 <details>
+  <summary>How were the labels matched?</summary>
+  <p>
+    100% means the label matches a dictionary entry after normalization. Lower
+    percentages show spelling similarity to the closest entry. This score does
+    not verify the amount or measure model confidence.
+  </p>
+  <div id="matches"></div>
+</details>
+<details>
   <summary>Extracted JSON · amounts in cents</summary>
   <pre id="data"></pre>
 </details>
@@ -119,6 +128,33 @@
 <script>
   const el = (id) => document.getElementById(id),
     aliases = Object.create(null);
+  // Source labels are untrusted. Use text nodes even when they look like markup.
+  function renderMatches(trace) {
+    const list = el("matches");
+    list.replaceChildren();
+    for (const match of trace) {
+      const item = document.createElement("div");
+      item.style.cssText =
+        "padding:10px 0;border-bottom:1px solid #ccd4cd;overflow-wrap:anywhere";
+      const score = document.createElement("b");
+      score.textContent = match.percent + "% ";
+      const explanation =
+        match.field === "check"
+          ? "excluded from claim total"
+          : match.field === "unknown"
+            ? "unrecognized"
+            : match.field + (match.assisted ? " (Kev mapping)" : "");
+      const nearest =
+        match.percent < 100 && match.closest
+          ? " · closest label “" + match.closest + "”"
+          : "";
+      item.append(
+        score,
+        match.scope + " · " + match.source + " → " + explanation + nearest,
+      );
+      list.append(item);
+    }
+  }
   function mathView(c) {
     el("math").textContent =
       c.paid != null && c.lines.length && c.lines.every((x) => x.paid != null)
@@ -135,6 +171,7 @@
       r = analyze(el("src").value, aliases);
     el("ms").textContent = (performance.now() - start).toFixed(2) + " ms";
     el("out").textContent = JSON.stringify(r.output, null, 2);
+    renderMatches(r.trace);
     mathView(r.c);
     el("data").textContent = JSON.stringify(r.c, null, 2);
   }
@@ -256,6 +293,7 @@
     el("src").value = f.text;
     run();
     el("out").textContent = JSON.stringify(r.output, null, 2);
+    renderMatches(r.trace);
     mathView(r.c);
     el("data").textContent = JSON.stringify(r.c, null, 2);
 

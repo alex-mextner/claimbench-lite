@@ -46,3 +46,14 @@ assert.deepEqual(
   ),
   [29, 32, 38],
 );
+// Repeated labels must preserve scope. Model overrides keep the dictionary score.
+const trace = analyze(samples.Balanced).trace;
+assert.deepEqual(
+  trace.filter((x) => x.field === "paid").map((x) => x.scope),
+  ["Claim", "Line 1", "Line 2"],
+);
+assert.equal(trace[0].percent, 100);
+const assisted = analyze(samples.Variant, {
+  "payment amunt": "paid",
+}).trace.find((x) => x.assisted);
+assert.ok(assisted.percent < 100);
