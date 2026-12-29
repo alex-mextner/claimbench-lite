@@ -1,360 +1,321 @@
-<!doctype html><meta charset="utf-8" /><meta
-  name="viewport"
-  content="width=device-width, initial-scale=1"
-/><title>Claimbench / Local lab</title>
-<style>
-  * {
-    box-sizing: border-box;
-  }
-  body {
-    background: #f3f4ef;
-    color: #153732;
-    font: 16px system-ui;
-    margin: 5% auto;
-    width: min(92%, 1120px);
-  }
-  header,
-  main {
-    display: flex;
-    justify-content: space-between;
-    gap: 18px;
-    flex-wrap: wrap;
-  }
-  header {
-    border-bottom: 1px solid #afbbb5;
-    padding-bottom: 16px;
-    font: bold 13px monospace;
-  }
-  h1 {
-    font-size: clamp(38px, 6vw, 76px);
-    letter-spacing: -0.06em;
-    margin: 32px 0 0;
-  }
-  p {
-    line-height: 1.55;
-  }
-  button,
-  input,
-  select {
-    padding: 10px 14px;
-    background: white;
-    color: inherit;
-    border: 1px solid #ccd4cd;
-    border-radius: 20px;
-    margin: 3px;
-    cursor: pointer;
-  }
-  button:hover,
-  .active {
-    background: #16473f;
-    color: white;
-  }
-  section {
-    flex: 1 1 340px;
-    min-width: 0;
-  }
-  textarea,
-  pre {
-    width: 100%;
-    border: 0;
-    background: white;
-    padding: 22px;
-    line-height: 1.7;
-    border-radius: 14px;
-    min-height: 295px;
-    font: 15px/1.7 monospace;
-    margin: 0;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  pre {
-    background: #113b35;
-    color: #defbe4;
-  }
-  h3 {
-    font-size: 13px;
-    letter-spacing: 0.1em;
-  }
-  summary {
-    cursor: pointer;
-    margin: 20px 0;
-  }
-  b {
-    color: #217561;
-  }
-  a {
-    color: inherit;
-  }
-</style>
-<header>
-  ◈ CLAIMBENCH / 01
-  <a href="https://github.com/alex-mextner/claimbench-lite">Source ↗</a>
-</header>
-<h1>Does the claim add up?</h1>
-<p>
-  Try a synthetic case or edit a line amount. Processing stays in this tab. Use
-  fictional data only.
-</p>
-<nav id="cases"></nav>
-<main>
-  <section>
-    <h3>01 / SOURCE TEXT</h3>
-    <textarea maxlength="32000" spellcheck="false" id="src"></textarea>
-  </section>
-  <section>
-    <h3>02 / BILLER JSON &nbsp; <b id="ms"></b></h3>
-    <pre id="out"></pre>
-  </section>
-</main>
-<h3 id="math"></h3>
-<details>
-  <summary>How were the labels matched?</summary>
-  <p>
-    100% means the label matches a dictionary entry after normalization. Lower
-    percentages show spelling similarity to the closest entry. This score does
-    not verify the amount or measure model confidence.
-  </p>
-  <div id="matches"></div>
-</details>
-<details>
-  <summary>Extracted JSON · amounts in cents</summary>
-  <pre id="data"></pre>
-</details>
-<p>
-  Experimental parser · one label per line or pipe · check totals are excluded ·
-  no clinical or billing use.
-</p>
-<script src="engine.js"></script>
-<script>
-  const el = (id) => document.getElementById(id),
-    aliases = Object.create(null);
-  // Source labels are untrusted. Use text nodes even when they look like markup.
-  function renderMatches(trace) {
-    const list = el("matches");
-    list.replaceChildren();
-    for (const match of trace) {
-      const item = document.createElement("div");
-      item.style.cssText =
-        "padding:10px 0;border-bottom:1px solid #ccd4cd;overflow-wrap:anywhere";
-      const score = document.createElement("b");
-      score.textContent = match.percent + "% ";
-      const explanation =
-        match.field === "check"
-          ? "excluded from claim total"
-          : match.field === "unknown"
-            ? "unrecognized"
-            : match.field + (match.assisted ? " (Kev mapping)" : "");
-      const nearest =
-        match.percent < 100 && match.closest
-          ? " · closest label “" + match.closest + "”"
-          : "";
-      item.append(
-        score,
-        match.scope + " · " + match.source + " → " + explanation + nearest,
-      );
-      list.append(item);
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Claimbench · Claim explorer</title>
+  <style>
+    * {
+      box-sizing: border-box;
     }
-  }
-  function mathView(c) {
-    el("math").textContent =
-      c.paid != null && c.lines.length && c.lines.every((x) => x.paid != null)
-        ? "Claim " +
-          usd(c.paid) +
-          "  /  Lines " +
-          c.lines.map((x) => usd(x.paid)).join(" + ") +
-          " = " +
-          usd(c.lines.reduce((v, x) => v + x.paid, 0))
-        : "";
-  }
-  function run() {
-    let start = performance.now(),
-      r = analyze(el("src").value, aliases);
-    el("ms").textContent = (performance.now() - start).toFixed(2) + " ms";
-    el("out").textContent = JSON.stringify(r.output, null, 2);
-    renderMatches(r.trace);
-    mathView(r.c);
-    el("data").textContent = JSON.stringify(r.c, null, 2);
-  }
-  for (let [name, s] of Object.entries(samples)) {
-    let b = document.createElement("button");
-    b.textContent = name;
-    b.onclick = () => {
-      document
-        .querySelectorAll("nav button")
-        .forEach((x) => (x.className = ""));
-      b.className = "active";
-      el("src").value = s;
-      run();
-    };
-    el("cases").append(b);
-  }
-
-  el("src").oninput = run;
-  document.querySelector("nav button").click();
-</script>
-<section
-  style="
-    margin: 28px 0;
-    padding: 24px;
-    background: #dfeae0;
-    border-radius: 16px;
-  "
->
-  <header>03 / ROUTING BENCHMARK · SYNTHETIC FIXTURES</header>
-  <h2 id="scores"></h2>
-  <p>
-    Correct follow-up routes on 40 hand-authored cases. Hybrid retries
-    unfamiliar labels using recorded Kev-4B predictions on selected candidate
-    phrases. No live model calls. Text-lint findings are writing diagnostics,
-    not payment errors.
-  </p>
-  <select id="pick"></select
-  ><select id="mode">
-    <option>Hybrid</option>
-    <option>Trigrams</option>
-    <option>Exact</option>
-  </select>
-  <button id="live">Ask Jev about selected sample</button>
-  <p id="answer"></p>
-  <p id="detail"></p>
+    body {
+      margin: 0 auto;
+      padding: 24px 3%;
+      max-width: 1800px;
+      background: #f4f5f0;
+      color: #173b35;
+      font: 15px/1.5 system-ui;
+    }
+    header,
+    nav,
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    header {
+      justify-content: space-between;
+      border-bottom: 1px solid #ccd6ce;
+      padding-bottom: 16px;
+      font: bold 14px monospace;
+    }
+    h1 {
+      letter-spacing: -0.05em;
+      font-size: clamp(30px, 4vw, 60px);
+      line-height: 1;
+      margin: 32px 0 20px;
+    }
+    button,
+    input,
+    select {
+      max-width: 100%;
+      min-width: 0;
+      font: inherit;
+      padding: 9px 13px;
+      border: 1px solid #c3d0c8;
+      color: inherit;
+      background: white;
+      border-radius: 9px;
+    }
+    button,
+    select,
+    summary {
+      cursor: pointer;
+    }
+    button:hover,
+    button.active {
+      background: #114f42;
+      color: white;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    a {
+      color: inherit;
+    }
+    nav {
+      margin: 12px 0;
+    }
+    #pick {
+      flex: 1;
+      min-width: min(260px, 100%);
+    }
+    #count,
+    small {
+      color: #48655f;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+      margin: 12px 0;
+    }
+    article {
+      min-width: 0;
+      background: white;
+      border: 1px solid #dbe2dc;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    h3 {
+      margin: 0;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      padding: 14px 16px;
+      background: #e2ece6;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 60px;
+    }
+    h3 button {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+    pre,
+    textarea {
+      font:
+        14px/1.85 ui-monospace,
+        monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: 0;
+      padding: 15px;
+      tab-size: 3;
+    }
+    textarea {
+      width: 100%;
+      min-height: 340px;
+      border: 0;
+      background: #fffcf0;
+    }
+    #src {
+      line-height: 2.25;
+    }
+    #src span {
+      background: #eef6f3;
+      padding: 3px;
+      border-radius: 4px;
+    }
+    em {
+      font: 600 11px system-ui;
+      color: #207155;
+      margin-left: 5px;
+    }
+    #src .warn,
+    .warn {
+      background: #ffe6bd;
+      color: #774000;
+    }
+    #src .error,
+    .error {
+      background: #ffded8;
+      color: #952e22;
+    }
+    #src .hit,
+    .hit {
+      background: #ffdc62 !important;
+      color: #173b35 !important;
+      box-shadow: 0 0 0 2px #ffdc62;
+    }
+    span[data-ids] {
+      cursor: pointer;
+      border-radius: 3px;
+    }
+    #hint {
+      min-height: 34px;
+      margin: 10px 0;
+      color: #3a645b;
+    }
+    #explain {
+      background: #13473e;
+      color: #fff;
+      padding: 14px 18px;
+      border-radius: 12px;
+    }
+    #methods button {
+      flex: 1;
+      text-align: left;
+      min-width: 180px;
+    }
+    #methods small {
+      display: block;
+      color: inherit;
+    }
+    summary {
+      font-weight: bold;
+    }
+    details {
+      margin-top: 24px;
+    }
+    #math {
+      font-weight: 650;
+      margin: 15px 0 6px;
+    }
+    #case {
+      font-size: 17px;
+    }
+    p {
+      margin: 10px 0;
+    }
+    #custom {
+      margin-left: auto;
+    }
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      body {
+        padding: 16px;
+      }
+      pre {
+        font-size: 13px;
+      }
+      #q {
+        flex: 1;
+      }
+      nav {
+        gap: 5px;
+      }
+      button {
+        padding: 7px 9px;
+      }
+    }
+  </style>
+  <header>
+    ◈ CLAIMBENCH / CLAIM EXPLORER
+    <a href="https://github.com/alex-mextner/claimbench-lite">GitHub ↗</a>
+  </header>
+  <h1>Explore 5,040 claims</h1>
+  <div class="bar">
+    <input
+      type="search"
+      id="q"
+      placeholder="Search ID, label or text"
+      aria-label="Search claims"
+    /><select id="group" aria-label="Scenario">
+      <option value="">All scenarios</option></select
+    ><small id="count"></small>
+  </div>
+  <nav>
+    <button id="prev" aria-label="Previous example">←</button
+    ><select id="pick" aria-label="Example"></select
+    ><button id="next" aria-label="Next example">→</button
+    ><button id="random">Shuffle</button>
+  </nav>
+  <nav id="quick"></nav>
+  <b id="case"></b>
+  <div id="hint">
+    Hover or tap a field to trace it across the three panels. Tap again to
+    release.
+  </div>
+  <main>
+    <article>
+      <h3>01 / SOURCE <button id="edit">Edit text</button></h3>
+      <pre id="src"></pre>
+      <textarea
+        hidden
+        id="raw"
+        maxlength="32000"
+        aria-label="Synthetic claim text"
+      ></textarea>
+    </article>
+    <article>
+      <h3>02 / EXTRACTED JSON <small>¢ cents</small></h3>
+      <pre id="middle"></pre>
+    </article>
+    <article>
+      <h3>03 / BILLER JSON</h3>
+      <pre id="out"></pre>
+    </article>
+  </main>
+  <small
+    >Label similarity · 100% = exact after normalization · amber = approximate ·
+    red = unresolved or invalid. Scores measure spelling, not payment
+    accuracy.</small
+  >
+  <div id="math"></div>
+  <div id="explain"></div>
+  <h2>Compare this claim</h2>
+  <p id="expected"></p>
+  <div id="methods" class="bar"></div>
+  <p id="details"></p>
   <details>
-    <summary>Compare all cases</summary>
-    <div style="overflow: auto">
-      <table
-        id="grid"
-        style="width: 100%; text-align: left; line-height: 1.9"
-      ></table>
-    </div>
+    <summary>About the dataset and release criteria</summary>
+    <p>
+      40 original synthetic fixtures plus 5,000 generated variations across 20
+      scenarios. Expected routes come from fixture definitions. Kev and
+      text-lint results are recorded only for the original 40. Changes stay in
+      this tab. Use fictional data only.
+    </p>
+    <a
+      href="https://github.com/alex-mextner/claimbench-lite/blob/main/REPORT.md"
+      >Benchmark limitations and release checklist ↗</a
+    >
   </details>
-</section>
-<details>
-  <summary>What would make this production-ready?</summary>
-  <p>
-    Collect de-identified portal exports with biller-reviewed outcomes. Split by
-    portal and date, test unseen layouts, measure missed escalations and false
-    alarms. Confirm mixed denials, reversals, incomplete pages and routing
-    precedence. Benchmark warm and cold p95/p99 under real concurrency.
-    Establish data retention and a review queue before enabling live
-    classification.
-  </p>
-</details>
-<script src="snapshot.js"></script>
-<script>
-  let selected = fixtures[0];
-  function compare(f, i) {
-    const prediction = snapshot[f.name],
-      opts = { exactOnly: i === 2 };
-    if (i === 0 && f.label && prediction.field === "paid")
-      opts[f.label.toLowerCase()] = "paid";
-    return analyze(f.text, opts);
-  }
-  function row(values) {
-    let tr = el("grid").insertRow();
-    for (let v of values) tr.insertCell().textContent = v;
-  }
-  row([
-    "Case",
-    "Expected",
-    "Exact",
-    "Trigrams",
-    "Hybrid",
-    "Kev audit¹",
-    "Lint",
-  ]);
-  let scores = [0, 0, 0];
-  for (const f of fixtures) {
-    const p = snapshot[f.name];
-    el("pick").add(new Option(f.name));
-    row([
-      f.name,
-      f.route,
-      ...[2, 1, 0].map((j, i) => {
-        let route = compare(f, j).output.follow_up_reason;
-        if (route === f.route) {
-          scores[i]++;
-          return "✓";
-        }
-        return route;
-      }),
-      p.audit || "Unavailable",
-      p.lint,
-    ]);
-  }
-  el("scores").textContent = ["Exact", "Trigrams", "Hybrid"]
-    .map((s, i) => s + " " + scores[i] + "/40")
-    .join("  ·  ");
-  function show() {
-    el("live").disabled = false;
-    el("answer").textContent = "";
-    selected = fixtures[el("pick").selectedIndex];
-    const f = selected,
-      p = snapshot[f.name],
-      r = compare(f, el("mode").selectedIndex);
-    el("src").value = f.text;
-    run();
-    el("out").textContent = JSON.stringify(r.output, null, 2);
-    renderMatches(r.trace);
-    mathView(r.c);
-    el("data").textContent = JSON.stringify(r.c, null, 2);
-
-    el("ms").textContent = el("mode").value + " replay";
-    el("detail").textContent =
-      "Expected " +
-      f.route +
-      " · Kev input valid " +
-      (p.valid || "n/a") +
-      " · Field " +
-      (f.label ? p.field : "—") +
-      " · ¹ Kev agrees with original trigram route " +
-      (p.audit || "n/a") +
-      " · Recorded " +
-      (p.ms || "—") +
-      " ms · Lint findings " +
-      p.lint;
-  }
-  el("pick").onchange = el("mode").onchange = show;
-  el("src").addEventListener("input", () => {
-    el("detail").textContent = "Edited input uses local trigrams only.";
-    el("live").disabled = true;
-    el("answer").textContent = "";
-  });
-  document.querySelectorAll("nav button").forEach(
-    (b, i) =>
-      (b.onclick = () => {
-        el("pick").selectedIndex = i;
-        show();
-      }),
-  );
-  show();
-</script>
-<script>
-  el("live").onclick = async () => {
-    const id = el("pick").selectedIndex,
-      a = el("answer");
-    a.textContent = "Checking sample…";
-    try {
-      const r = await fetch("/api/jev", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
-      });
-      if (!r.ok)
-        throw Error(
-          r.status === 429
-            ? "Rate limit reached. Retry in one minute."
-            : "Jev unavailable",
-        );
-      let j = await r.json();
-      a.textContent =
-        fixtures[id].name +
-        " · Jev · Valid input " +
-        j.valid +
-        " · Agrees with trigram route " +
-        j.audit +
-        " · Label " +
-        j.field;
-    } catch (e) {
-      a.textContent = e.message;
-    }
-  };
-</script>
+  <details>
+    <summary>What needs checking before real claims?</summary>
+    <h4>1 · Establish the right answer</h4>
+    Remove patient names, identifiers and identifying details from portal
+    exports before testing. Ask a biller to record the correct amounts, action
+    and deadline for each case. Resolve disagreements before scoring.
+    <h4>2 · Test unfamiliar layouts</h4>
+    Develop on older pages from some portals. Reserve newer pages and entire
+    unseen portals for final testing. Keep repeat copies of the same claim
+    together so familiar templates cannot inflate the score.
+    <h4>3 · Count both kinds of mistakes</h4>
+    A missed escalation means the tool says wait when action is needed. Divide
+    misses by all cases requiring action. A false alarm sends a routine case to
+    staff. Divide those by all routine cases.
+    <h4>4 · Agree which rule wins</h4>
+    Ask what to do when one procedure is denied on a paid claim, an earlier
+    payment is reversed, or a page cuts off before the final line. Decide
+    whether missing authorization outranks a payment mismatch. Never silently
+    turn missing amounts into zeros.
+    <h4>5 · Measure delays under load</h4>
+    Test first requests after startup separately from repeat requests. Simulate
+    simultaneous users and include queue time. At p95, 95 of 100 requests finish
+    within that time. At p99, 99 of 100 do. Report timeouts separately against
+    the 10-second goal.
+    <h4>6 · Assign responsibility</h4>
+    Decide what can be logged, who can read it and when it is deleted. Route
+    uncertain cases to a named reviewer with a due date and track corrections
+    before enabling live model calls.
+  </details>
+  <script src="engine.js"></script>
+  <script src="catalog.js"></script>
+  <script src="snapshot.js"></script>
+  <script src="app.js"></script>
+</html>

@@ -72,7 +72,9 @@ function parse(raw, aliases = {}) {
     .replaceAll("Â ", " ");
   if (!text.trim() || raw.length > 32000 || /[\uFFFD\u0000]/.test(text))
     errors.push("Missing, oversized or damaged input");
+  let segment = -1;
   for (let part of text.split(/[\n|;\t]/)) {
+    segment++;
     if (!part.trim()) continue;
     const m = /^([^:=]{1,64})[:=](.+)$/.exec(part.trim());
     if (!m) {
@@ -98,6 +100,7 @@ function parse(raw, aliases = {}) {
       assisted = true;
     }
     trace.push({
+      segment,
       source: m[1].trim(),
       closest,
       field: k,
@@ -123,12 +126,16 @@ function parse(raw, aliases = {}) {
       c.lines.push(r);
     }
     if (k in r) {
+      trace.at(-1).problem = "Duplicate";
       errors.push("Repeated field");
       continue;
     }
     if (["paid", "allowed", "patient"].includes(k)) {
       v = cents(v);
-      if (v === null) errors.push("Invalid money");
+      if (v === null) {
+        trace.at(-1).problem = "Invalid money";
+        errors.push("Invalid money");
+      }
     }
     if (k === "status") v = v.toUpperCase().replace("FINALISED", "FINALIZED");
     r[k] = v;

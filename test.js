@@ -57,3 +57,21 @@ const assisted = analyze(samples.Variant, {
   "payment amunt": "paid",
 }).trace.find((x) => x.assisted);
 assert.ok(assisted.percent < 100);
+
+// Exercise every generated claim and report disagreements by scenario.
+// The unknown synonym is intentionally outside the local dictionary.
+const corpus = require("./catalog")(fixtures);
+assert.equal(corpus.length, 5040);
+assert.equal(new Set(corpus.slice(40).map((f) => f.text)).size, 5000);
+for (const item of corpus.slice(40)) {
+  const { output } = analyze(item.text);
+  assert.equal(
+    output.follow_up_reason,
+    item.group === "Unknown label" ? "NEEDS ATTENTION" : item.route,
+    item.name,
+  );
+  assert.ok(output.note.length <= 480);
+}
+console.log(
+  "5,000 generated cases checked including 250 unknown-label fallbacks",
+);
