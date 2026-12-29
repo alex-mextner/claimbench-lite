@@ -1,0 +1,50 @@
+// Repository-specific UX checks. Test the rendered UI rather than its source strings alone.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const { pathToFileURL } = require("node:url");
+async function check() {
+  const browser = await chromium.launch();
+  try {
+    for (const width of [390, 1440]) {
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      page.setDefaultTimeout(4500);
+      const errors = [];
+      page.on("pageerror", (err) => errors.push(err.message));
+      await page.goto(
+        process.env.DEMO_URL ||
+          pathToFileURL(process.cwd() + "/index.html").href,
+      );
+      await page.locator("#pick").selectOption("5");
+      assert.equal(await page.locator("#pick option").count(), 5040);
+      assert.equal(await page.locator("#quick").count(), 0);
+      assert.ok((await page.locator("#pick").boundingBox()).width < 330);
+      const score = page.locator("#src em").filter({ hasText: "83%" });
+      await score.hover();
+      assert.match(
+        await page.locator("#tooltip").innerText(),
+        /currency parsed/,
+      );
+      assert.match(await score.innerText(), /totals agree/);
+      await page.locator("#src span").nth(1).hover();
+      assert.match(
+        await page.locator("#out .hit").first().innerText(),
+        /TO BE PAID/,
+      );
+      await page.locator("#prev").click();
+      assert.equal(await page.locator("#pick").inputValue(), "4");
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+}
+check().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

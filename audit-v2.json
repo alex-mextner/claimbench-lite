@@ -1,0 +1,242 @@
+{
+  "Balanced": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1439
+  },
+  "Mismatch": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1340
+  },
+  "Pending": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1133
+  },
+  "Authorization": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1146
+  },
+  "Exception": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1363
+  },
+  "Variant": {
+    "valid": "yes",
+    "field": "paid",
+    "audit": "no",
+    "ms": 1390
+  },
+  "Corrupt": {
+    "valid": "no",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1166
+  },
+  "Insurance remitted": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1303
+  },
+  "Plan disbursement": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1303
+  },
+  "Amount reimbursed": {
+    "valid": "yes",
+    "field": "paid",
+    "audit": "no",
+    "ms": 1305
+  },
+  "Insurer payout": {
+    "valid": "yes",
+    "field": "paid",
+    "audit": "no",
+    "ms": 1294
+  },
+  "Paid amt": {
+    "valid": "yes",
+    "field": "paid",
+    "audit": "no",
+    "ms": 1296
+  },
+  "Paid ammount": {
+    "valid": "yes",
+    "field": "paid",
+    "audit": "no",
+    "ms": 1300
+  },
+  "Payment issued": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1337
+  },
+  "Paid by payer": {
+    "valid": "yes",
+    "field": "paid",
+    "audit": "no",
+    "ms": 1293
+  },
+  "Net paid": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1312
+  },
+  "Paid amount": {
+    "valid": "yes",
+    "field": "paid",
+    "audit": "no",
+    "ms": 1333
+  },
+  "Total paid": {
+    "valid": "yes",
+    "field": "paid",
+    "audit": "no",
+    "ms": 1304
+  },
+  "Paid": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1326
+  },
+  "Tabs": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1303
+  },
+  "Equals": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1346
+  },
+  "Fullwidth": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1304
+  },
+  "Truncated": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1264
+  },
+  "Duplicate": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1311
+  },
+  "Check only": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1110
+  },
+  "Zero match": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1226
+  },
+  "Zero gap": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1259
+  },
+  "Denied line": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1407
+  },
+  "Finalised": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1404
+  },
+  "Negative auth": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1135
+  },
+  "Records": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1141
+  },
+  "Processing": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1120
+  },
+  "Random": {
+    "valid": "no",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1174
+  },
+  "Multiple": {
+    "valid": "no",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 2716
+  },
+  "Fractions": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1287
+  },
+  "NBSP": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1442
+  },
+  "Comma": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1353
+  },
+  "Mixed script": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "no",
+    "ms": 1313
+  },
+  "Empty": {
+    "valid": "no",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1115
+  },
+  "No lines": {
+    "valid": "yes",
+    "field": "unknown",
+    "audit": "yes",
+    "ms": 1187
+  }
+}

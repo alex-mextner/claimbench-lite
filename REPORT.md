@@ -11,3 +11,22 @@ Before rollout, obtain de-identified originals, expected fields and routes, port
 ## Explorer corpus
 
 The 40 original fixtures are followed by 250 variations of each of 20 scenarios. The local trigram parser matched the expected route in 4,750 of 5,000 generated cases. The 250 unfamiliar payment labels deliberately test fallback to human review. These variations share templates and are not independent evidence about unseen portals. No model results are extrapolated to them. The method selector re-runs the selected example. Stored Kev answers are available only for original fixtures, never for edits. The public UI makes no model requests.
+
+## Context experiment
+
+The original judge saw source, candidate label and proposed output with abbreviated instructions. The second run adds policy.json, parsed cents, line sum, and equality evidence from cases.js. The table scores Kev against the expected route for each fixture, excluding notes and dates. All 40 fixtures were available during development.
+
+| Kev-4B vote | Short prompt | Full context |
+|---|---:|---:|
+| Accepted correct route | 16 | 17 |
+| Rejected correct route | 16 | 15 |
+| Rejected wrong route | 2 | 8 |
+| Accepted wrong route | 6 | 0 |
+
+The original Balanced case received no from both judges. The second request yielded yes from Jev and no from Kev. Do not infer model quality from a single case. A disagreement should escalate for contextual review before automation. The site does not send edits to an LLM. Hybrid mapping retains original field predictions to separate that experiment from route auditing. The 40 recorded votes are not a live verdict on other modes.
+
+To reproduce the second pass, run bench.py with KEV_TOKEN and no existing audit-v2.json. Keep results.json for the original baseline. Regenerate snapshot.js with node snapshot-build.js and format it with Prettier. Compare against current rules as the parser evolves.
+
+## Evidence for inferred labels
+
+Character trigram Dice retrieves likely labels. For an inferred payment check the nearest edit-distance class, negative wording, currency syntax, one unresolved candidate, claim scope and agreement with the other level. A suggested synonym can supply semantic evidence when spelling differs. Agreement cannot prove two fields were not exchanged, especially with equal values. Review ambiguous cases and keep the original label.

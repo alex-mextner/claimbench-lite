@@ -1,0 +1,5 @@
+{
+  "policy": "Judge internal workflow routing only. Never infer a new payment from TO BE PAID. Exclude bulk check amounts. Integer cents are authoritative. Paid or finalized, no issues -> TO BE PAID +4w even when already paid. Zero paid requires allowed = patient responsibility. Unequal totals, incomplete input, duplicate fields or actionable denials -> NEEDS ATTENTION with empty date. Ignore only J3590 line denial. Denied claim missing authorization -> REFERRAL/AUTH with empty date. Pending routine review -> IN PROCESS +4w. Other pending requires action.",
+  "audit": "Does the proposal follow this workflow policy? Use the supplied arithmetic evidence. Evaluate route and date only. Do not judge wording.",
+  "field": "Use the indicated label, its value, neighboring labels and scope. Paid is insurer payment, not patient debt, allowed charges or bulk check. If no candidate or ambiguous, choose unknown."
+}

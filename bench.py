@@ -13,6 +13,9 @@ def choice(prompt, **labels):
     return dict(type="choice", instructions=prompt, criteria=labels)
 
 
+policy = json.loads(pathlib.Path("policy.json").read_text())
+
+
 def judge(case):
     name, text, label, result = case
     key = os.environ["KEV_TOKEN"].strip()
@@ -23,7 +26,7 @@ def judge(case):
             no="Unrelated, damaged or multiple records",
         ),
         field=choice(
-            "Map the indicated source label in context.",
+            policy["field"],
             paid="Amount insurer actually paid",
             patient="Patient responsibility",
             allowed="Approved amount",
@@ -31,14 +34,14 @@ def judge(case):
             unknown="Other or absent",
         ),
         audit=choice(
-            "Does the proposed follow-up agree with the source? Mismatched paid totals, missing data and active denials require attention. Ignore J3590 line denials. Routine pending is in process.",
+            policy["audit"],
             yes="Correct route",
             no="Incorrect route",
         ),
     )
     payload = dict(
         model="kev-4b",
-        state=json.dumps(dict(source=text, label=label, proposal=result)),
+        state=json.dumps(result),
         questions=questions,
     )
     req = urllib.request.Request(
@@ -58,7 +61,7 @@ def judge(case):
 
 
 cases = json.loads(subprocess.check_output(["node", "cases.js"]))
-path = pathlib.Path("kev.json")
+path = pathlib.Path("audit-v2.json")
 results = json.loads(path.read_text()) if path.exists() else {}
 # Retain completed model calls when resuming an interrupted benchmark.
 todo = [c for c in cases if "audit" not in results.get(c[0], {})]

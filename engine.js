@@ -59,6 +59,78 @@ function cents(s) {
 }
 const usd = (n) =>
   "$" + Math.floor(n / 100) + "." + String(n % 100).padStart(2, "0");
+// Use edit distance as a second check, not as a probability. Labels are capped at 64 characters.
+function edits(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++)
+      row.push(
+        Math.min(
+          prev[j] + 1,
+          row[j - 1] + 1,
+          prev[j - 1] + Number(a[i - 1] !== b[j - 1]),
+        ),
+      );
+    prev = row;
+  }
+  return prev[b.length];
+}
+// Only accept an inferred paid amount when scope, type and independent totals agree.
+// A model may nominate a synonym; it may not break a tie or override a conflicting field.
+function verifyCandidates(c, trace, errors) {
+  const inferred = trace.filter(
+    (t) => t.percent < 100 && t.field !== "unknown" && !t.problem,
+  );
+  if (!inferred.length) return;
+  const complete =
+    c.paid != null &&
+    c.lines.length > 0 &&
+    c.lines.every((l) => l.paid != null);
+  const balanced =
+    complete && c.lines.reduce((a, l) => a + l.paid, 0) === c.paid;
+  for (const t of inferred) {
+    const ranking = Object.entries(labels)
+      .map(([key, variants]) => [
+        key,
+        Math.min(...variants.map((s) => edits(t.normalized, s))),
+      ])
+      .sort((a, b) => a[1] - b[1]);
+    const [[winner, distance], [, next]] = ranking;
+    const typo =
+      !/unpaid|not paid|patient|check|billed|copay|deduct|allowed/.test(
+        t.normalized,
+      ) &&
+      winner === t.field &&
+      distance <= 2 &&
+      distance < next;
+    const nominated =
+      t.assisted &&
+      !/patient|allowed|check|billed|copay|deduct|unpaid|not paid/.test(
+        t.normalized,
+      ) &&
+      !(winner !== t.field && distance <= 2);
+    const supported =
+      t.field === "paid" &&
+      (typo || nominated) &&
+      inferred.length === 1 &&
+      balanced &&
+      c.paid > 0 &&
+      ["PAID", "FINALIZED"].includes(c.status) &&
+      !errors.length;
+    if (supported) {
+      t.evidence = t.repaired
+        ? "Cyrillic lookalike repaired · currency and totals agree"
+        : (typo
+            ? "Unique spelling match, " + distance + " edit(s)"
+            : "Kev proposed this label") +
+          " · currency parsed · one candidate in scope · claim and lines agree";
+    } else {
+      t.problem = "Review mapping";
+      errors.push("Verify inferred field: " + t.source);
+    }
+  }
+}
 // A procedure starts a new scope. Later amounts belong to that line until the next code.
 function parse(raw, aliases = {}) {
   let c = { lines: [] },
@@ -70,7 +142,12 @@ function parse(raw, aliases = {}) {
     .normalize("NFKC")
     .replaceAll("â€“", "-")
     .replaceAll("Â ", " ");
-  if (!text.trim() || raw.length > 32000 || /[\uFFFD\u0000]/.test(text))
+  if (
+    !text.trim() ||
+    raw.length > 32000 ||
+    text.includes("\uFFFD") ||
+    text.includes("\0")
+  )
     errors.push("Missing, oversized or damaged input");
   let segment = -1;
   for (let part of text.split(/[\n|;\t]/)) {
@@ -81,7 +158,10 @@ function parse(raw, aliases = {}) {
       errors.push("Unreadable field");
       continue;
     }
+    // Repair a known Cyrillic lookalike only inside an English label. Never edit values.
+    const repaired = /[аА]/.test(m[1]);
     let name = m[1]
+      .replace(/[аА]/g, "a")
       .toLowerCase()
       .replace(/[^a-z ]/g, "")
       .trim()
@@ -89,6 +169,13 @@ function parse(raw, aliases = {}) {
     let [k, score, closest] = classify(name),
       assisted = false,
       v = m[2].trim();
+    // Removing unrelated characters can turn "Paid 2" into a false exact match.
+    if (repaired && score === 1) score = classify(m[1].toLowerCase().trim())[1];
+    if (/[^a-zA-ZаА #]/.test(m[1].trim())) {
+      k = "unknown";
+      score = 0;
+      closest = "";
+    }
     if (aliases.exactOnly && score < 1) k = "unknown";
     if (
       Object.hasOwn(aliases, name) &&
@@ -101,6 +188,8 @@ function parse(raw, aliases = {}) {
     }
     trace.push({
       segment,
+      normalized: name,
+      repaired,
       source: m[1].trim(),
       closest,
       field: k,
@@ -140,6 +229,7 @@ function parse(raw, aliases = {}) {
     if (k === "status") v = v.toUpperCase().replace("FINALISED", "FINALIZED");
     r[k] = v;
   }
+  verifyCandidates(c, trace, errors);
   return { c, errors, trace };
 }
 const auth = (s) =>

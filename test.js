@@ -75,3 +75,27 @@ for (const item of corpus.slice(40)) {
 console.log(
   "5,000 generated cases checked including 250 unknown-label fallbacks",
 );
+
+// A near spelling alone is insufficient. Even a model vote cannot make
+// negated labels, duplicate amounts, and broken reconciliation trustworthy.
+for (const label of [
+  "Unpaid amount",
+  "Not paid",
+  "Paid 2",
+  "Check amunt",
+  "Paid amunt due",
+]) {
+  const raw = samples.Balanced.replace("Paid amount", label);
+  const result = analyze(raw);
+  assert.notEqual(result.output.follow_up_reason, "TO BE PAID", label);
+}
+const conflict = analyze(samples.Variant.replace("36.92", "36.91"));
+assert.equal(conflict.output.follow_up_date, "");
+assert.ok(conflict.trace.some((t) => t.problem === "Review mapping"));
+assert.ok(analyze(samples.Variant).trace.some((t) => t.evidence));
+assert.equal(
+  analyze(samples.Balanced.replace("Paid amount", "Unpaid amount"), {
+    "unpaid amount": "paid",
+  }).output.follow_up_date,
+  "",
+);

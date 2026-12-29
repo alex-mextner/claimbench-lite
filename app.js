@@ -31,7 +31,7 @@ function highlight(node) {
         s === node || s.dataset.ids.split(" ").some((id) => ids.has(id)),
       ),
     );
-  $("hint").textContent = node?.dataset.tip || hint;
+  $("hint").textContent = hint;
 }
 const panels = document.querySelector("main");
 panels.onmouseover = (e) => {
@@ -43,6 +43,14 @@ panels.onclick = (e) => {
   pinned = pinned === s ? null : s;
   highlight(pinned);
 };
+function hideTip() {
+  $("tooltip").hidden = true;
+}
+window.addEventListener("scroll", hideTip);
+document.addEventListener("pointerdown", hideTip);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") hideTip();
+});
 function renderSource(text, r) {
   const container = $("src");
   container.replaceChildren();
@@ -77,7 +85,7 @@ function renderSource(text, r) {
       container,
       chunk,
       [error ? "invalid" : key],
-      error ? "error" : t.percent < 100 ? "warn" : "",
+      error ? "error" : t.evidence ? "checked" : t.percent < 100 ? "warn" : "",
       tip,
     );
     const badge = document.createElement("em");
@@ -91,6 +99,35 @@ function renderSource(text, r) {
             ? "excluded"
             : t.field)) +
       (t.assisted ? " · Kev" : "");
+    if (t.evidence) badge.textContent += " · ✓ totals agree";
+    const help =
+      (t.percent === 100
+        ? "Exact normalized label."
+        : t.percent +
+          "% spelling similarity" +
+          (t.closest ? " to “" + t.closest + "”" : "") +
+          ".") +
+      " " +
+      (t.problem || t.evidence || tip) +
+      ". This is not a probability.";
+    s.dataset.tip = help;
+    badge.tabIndex = 0;
+    badge.setAttribute("aria-label", help);
+    function showTip() {
+      const rect = badge.getBoundingClientRect(),
+        box = $("tooltip");
+      box.textContent = help;
+      box.hidden = false;
+      box.style.left =
+        Math.max(6, Math.min(rect.left, innerWidth - box.offsetWidth - 6)) +
+        "px";
+      box.style.top =
+        (rect.top > box.offsetHeight + 12
+          ? rect.top - box.offsetHeight - 7
+          : rect.bottom + 6) + "px";
+    }
+    badge.onmouseenter = badge.onfocus = badge.onclick = showTip;
+    badge.onmouseleave = badge.onblur = hideTip;
     s.append(badge);
   });
 }
@@ -161,6 +198,7 @@ function renderJson(box, obj, links, broken, current) {
   visit(obj, "", 0);
 }
 function draw() {
+  hideTip();
   pinned = null;
   highlight(null);
   const f = catalog[index],
@@ -188,7 +226,9 @@ function draw() {
   const money = paths.filter((x) => x.endsWith("paid"));
   const statuses = paths.filter((x) => /status|reason|code/.test(x));
   const broken = new Set(
-    r.trace.filter((t) => t.problem || t.percent < 100).map(pathOf),
+    r.trace
+      .filter((t) => t.problem || (t.percent < 100 && !t.evidence))
+      .map(pathOf),
   );
   function dependencies(issue) {
     if (/Invalid money/.test(issue)) return ["invalid", ...broken];
@@ -263,12 +303,17 @@ function draw() {
     $("methods").append(b);
   });
   $("details").textContent = p
-    ? "Recorded Kev audit of the trigram route: " +
-      (p.audit === "yes" ? "agrees" : "disagrees") +
+    ? "Kev with full rules · trigram route: " +
+      (p.contextAudit === "yes" ? "agrees" : "disagrees") +
       ". " +
       (f.label
         ? "Candidate label: " + f.label + " → " + p.field + ". "
         : "No label override requested. ") +
+      (p.contextAudit !== "yes" ||
+      p.valid !== "yes" ||
+      r.trace.some((t) => t.problem || t.field === "unknown")
+        ? "Escalate for context review before automation. "
+        : "No additional review signal. ") +
       "Text-lint: " +
       p.lint +
       " writing flags, excluded from billing rules."
@@ -282,9 +327,6 @@ function selectCase(i) {
   $("src").hidden = false;
   $("edit").textContent = "Edit text";
   history.replaceState(null, "", "#" + (i + 1));
-  document
-    .querySelectorAll("#quick button")
-    .forEach((b, j) => b.classList.toggle("active", j === i));
   draw();
 }
 function filter() {
@@ -312,17 +354,6 @@ function filter() {
 }
 for (const group of new Set(catalog.map((f) => f.group)))
   $("group").add(new Option(group));
-fixtures.slice(0, 7).forEach((f, i) => {
-  const b = document.createElement("button");
-  b.textContent = f.name;
-  b.onclick = () => {
-    $("q").value = "";
-    $("group").value = "";
-    index = i;
-    filter();
-  };
-  $("quick").append(b);
-});
 $("pick").onchange = () => selectCase(Number($("pick").value));
 $("next").onclick = () =>
   selectCase(visible[(visible.indexOf(index) + 1) % visible.length]);

@@ -1,5 +1,7 @@
 // Only fixture IDs reach this endpoint. Never forward browser-supplied claim text.
-const { fixtures, analyze } = require("../engine");
+const evidence = require("../cases");
+const policy = require("../policy.json");
+const { fixtures } = require("../engine");
 let windowId = 0,
   hits = 0;
 const cache = new Map();
@@ -36,16 +38,11 @@ module.exports = async (req, res) => {
       },
       body: JSON.stringify({
         model: "typesafe-ai/jev",
-        state: JSON.stringify({
-          source: f.text,
-          label: f.label,
-          proposal: analyze(f.text).output,
-        }),
+        state: JSON.stringify(evidence(f)),
         questions: {
           audit: {
             type: "choice",
-            instructions:
-              "Does the proposed route agree with the source? Flag mismatched line payments, denials except J3590, and missing information. Routine pending is in process.",
+            instructions: policy.audit,
             criteria: { yes: "Correct", no: "Incorrect" },
           },
           valid: {
@@ -55,7 +52,7 @@ module.exports = async (req, res) => {
           },
           field: {
             type: "choice",
-            instructions: "Map indicated label. If absent select unknown.",
+            instructions: policy.field,
             criteria: {
               paid: "Insurer payment",
               patient: "Patient responsibility",
