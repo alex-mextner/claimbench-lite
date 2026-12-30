@@ -344,6 +344,7 @@ function analyze(raw, aliases) {
   }
   const checked = performance.now();
   const issues_found = [...new Set(errors)];
+  calls.routeInput = { claim: c, issues: issues_found };
   let bad = issues_found.length > 0;
   let follow_up_reason = bad
     ? c.status === "DENIED" && auth(c.reason)
@@ -374,20 +375,7 @@ function analyze(raw, aliases) {
     follow_up_date: bad ? "" : "+4w",
     note,
   };
-  calls.validation = {
-    issuesAreStrings: issues_found.every(
-      (x) => typeof x === "string" && x.length > 0,
-    ),
-    validRoute: [
-      "NEEDS ATTENTION",
-      "REFERRAL/AUTH",
-      "IN PROCESS",
-      "TO BE PAID",
-    ].includes(follow_up_reason),
-    dateMatchesIssues: output.follow_up_date === (bad ? "" : "+4w"),
-    validNote:
-      !!note && note.length <= 480 && /^[a-zA-Z0-9 #$.,:()/-]+$/.test(note),
-  };
+  calls.validation = validateOutput(output);
   if (!Object.values(calls.validation).every(Boolean))
     throw Error("Invalid result");
   const end = performance.now();
@@ -404,7 +392,36 @@ function analyze(raw, aliases) {
     },
   };
 }
-if (typeof module !== "undefined") module.exports = { analyze, samples };
+// Inspect the emitted record itself so imported or modified results can also be checked.
+function validateOutput(record) {
+  const {
+    issues_found: issues,
+    follow_up_reason: route,
+    follow_up_date: date,
+    note,
+  } = record ?? {};
+  const validIssues =
+    Array.isArray(issues) &&
+    issues.every((x) => typeof x === "string" && x.trim().length > 0);
+  const urgent = validIssues && issues.length > 0;
+  return {
+    issuesAreStrings: validIssues,
+    validRoute:
+      validIssues &&
+      (urgent
+        ? ["REFERRAL/AUTH", "NEEDS ATTENTION"]
+        : ["IN PROCESS", "TO BE PAID"]
+      ).includes(route),
+    dateMatchesIssues: validIssues && date === (urgent ? "" : "+4w"),
+    validNote:
+      typeof note === "string" &&
+      note.trim().length > 0 &&
+      note.length <= 480 &&
+      /^[a-zA-Z0-9 #$.,:()/-]+$/.test(note),
+  };
+}
+if (typeof module !== "undefined")
+  module.exports = { analyze, samples, validateOutput };
 
 const fixtures = [];
 function add(name, text, route, label = "", target = "unknown") {

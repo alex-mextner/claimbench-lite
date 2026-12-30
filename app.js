@@ -465,7 +465,7 @@ function workload(text, r) {
   return rows;
 }
 function pipeline(text, r, p, f, ms) {
-  const { c, trace, output, timing } = r;
+  const { output, timing } = r;
   const review =
     output.issues_found.length ||
     (p && p.independent !== output.follow_up_reason);
@@ -477,27 +477,9 @@ function pipeline(text, r, p, f, ms) {
       text,
       "No stored run. Local Unicode cleanup still runs.",
     ],
-    [
-      "Parse",
-      "1 run · " + duration(timing.parse),
-      {
-        text,
-        recordedAliases: p?.field === "paid" && f.label ? [f.label] : [],
-      },
-      { fields: trace, claimInCents: c },
-    ],
-    [
-      "Payment & status",
-      "2 rules · " + duration(timing.rules),
-      c,
-      { issues: output.issues_found },
-    ],
-    [
-      "Route & note",
-      "1 run · " + duration(timing.format),
-      { claim: c, issues: output.issues_found },
-      output,
-    ],
+    ["Parse", "1 run · " + duration(timing.parse)],
+    ["Payment & status", "2 rules · " + duration(timing.rules)],
+    ["Route & note", "1 run · " + duration(timing.format)],
     [
       "Kev",
       p ? "Recorded · 3 calls" : "0 calls",
@@ -587,7 +569,16 @@ function pipeline(text, r, p, f, ms) {
     (p || (current && current[0][index])
       ? "Historical checks shown separately"
       : "All steps on this claim ran locally");
-  diagram(stages, costs, r, text, seq, review);
+  diagram(
+    stages,
+    costs,
+    r,
+    text,
+    seq,
+    review,
+    p?.independent ?? null,
+    p?.field === "paid" && f.label ? { [f.label.toLowerCase()]: "paid" } : {},
+  );
   $("details").textContent = p
     ? "Independent Kev route: " +
       p.independent +

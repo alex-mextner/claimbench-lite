@@ -38,7 +38,16 @@ def main():
         ):
             shutil.copyfile(root / name, Path(public) / name)
         subprocess.run(
-            ["uxlint-screen", str(Path(public) / "index.html")], cwd=root, check=True
+            [
+                "uxlint-screen",
+                str(Path(public) / "index.html"),
+                "--width",
+                "390",
+                "--width",
+                "1440",
+            ],
+            cwd=root,
+            check=True,
         )
 
 

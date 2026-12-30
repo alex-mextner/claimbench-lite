@@ -40,14 +40,22 @@ window.tagFields = function (text) {
     });
   return {
     ms: performance.now() - start,
-    legend: "F field, S separator, V value",
     paths,
   };
 };
 // Mermaid supplies node coordinates and paths. Patch its static output with
 // accessible controls and per-claim evidence, without evaluating user markup.
 let selectedStage = "amounts";
-window.diagram = function diagram(stages, costs, r, text, seq, review) {
+window.diagram = function diagram(
+  stages,
+  costs,
+  r,
+  text,
+  seq,
+  review,
+  independentVote,
+  aliases,
+) {
   const { nodes, paths, view } = window.flowLayout;
   const { trace, c, output } = r;
   const host = $("pipeline");
@@ -58,7 +66,14 @@ window.diagram = function diagram(stages, costs, r, text, seq, review) {
   svg.innerHTML =
     '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#55897e"/></marker></defs>';
   host.append(svg);
-  const { source, parts, labels, parseIssues, rules, validation } = r.calls;
+  const {
+    source,
+    parts,
+    labels: cleaned,
+    parseIssues,
+    rules: ruleCalls,
+    validation,
+  } = r.calls;
   const checks = trace.filter((t) => t.field === "check");
   // Rule functions append to an issue list. Preserve the pre-call state and
   // distinguish the appended issues from the inspector's explanatory math.
@@ -73,7 +88,7 @@ window.diagram = function diagram(stages, costs, r, text, seq, review) {
       parts
         .filter((x) => x.label)
         .map(({ segment, label }) => ({ segment, label })),
-      labels,
+      cleaned,
     ],
     dice: ["Dice · trigrams", 1, "O(a + b)"],
     edit: ["Levenshtein", 1, "O(a × b)"],
@@ -82,25 +97,25 @@ window.diagram = function diagram(stages, costs, r, text, seq, review) {
       "Field mapping",
       1,
       costs[1][1],
-      { parts, labels, aliases: stages[1][2].recordedAliases },
+      { parts, labels: cleaned, aliases },
       { decisions: trace, claimInCents: c, issues: parseIssues },
     ],
     amounts: [
       "Reconcile cents",
       2,
       "O(p + e)",
-      inputs(rules.money),
+      inputs(ruleCalls.money),
       {
-        addedIssues: rules.money.issues,
-        explanation: rules.money.evidence,
+        addedIssues: ruleCalls.money.issues,
+        explanation: ruleCalls.money.evidence,
       },
     ],
     status: [
       "Denial & status",
       2,
       "O(p + n)",
-      inputs(rules.status),
-      { addedIssues: rules.status.issues },
+      inputs(ruleCalls.status),
+      { addedIssues: ruleCalls.status.issues },
     ],
     scope: [
       "Exclude check",
@@ -113,16 +128,7 @@ window.diagram = function diagram(stages, costs, r, text, seq, review) {
       })),
       { excludedSegments: checks.map((x) => x.segment) },
     ],
-    route: [
-      "Route & note",
-      3,
-      "O(n)",
-      {
-        claim: c,
-        issues: [...rules.money.previousIssues, ...rules.money.issues],
-      },
-      output,
-    ],
+    route: ["Route & note", 3, "O(n)", r.calls.routeInput, output],
     validate: ["Output checks", 3, "O(n)", output, validation],
     result: [
       "Biller JSON",
@@ -139,7 +145,7 @@ window.diagram = function diagram(stages, costs, r, text, seq, review) {
         reason: output.follow_up_reason,
         date: output.follow_up_date,
         issueCount: output.issues_found.length,
-        independentVote: stages[4][3]?.earlier?.independent ?? null,
+        independentVote,
       },
       {
         reviewNow: Boolean(review),
@@ -266,13 +272,15 @@ window.diagram = function diagram(stages, costs, r, text, seq, review) {
             " the original proposal. Its route " +
             (out.batch.routeMatchesReference ? "matches" : "differs from") +
             " the synthetic reference. The vote also covers the date. It cannot prove an arithmetic error."
-          : "No stored vote for edited text.",
+          : independentVote
+            ? "Historical independent route only. No batch audit recorded."
+            : "No stored vote for edited text.",
         jev: "Optional remote audit in the local runner. The browser sends nothing.",
         llm: "Optional explanation when judges disagree in the local runner.",
       };
       $("estimate").textContent =
         name + " · " + (complexity || costs[i][1]) + " · " + notes[id];
-      if ((i === 0 || i >= 4) && !out?.batch) {
+      if ((i === 0 || i >= 4) && typeof out === "string") {
         $("stage").textContent = "No call · no input or output. " + out;
         return;
       }

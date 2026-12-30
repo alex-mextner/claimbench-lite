@@ -99,3 +99,41 @@ assert.equal(
   }).output.follow_up_date,
   "",
 );
+
+// Assertions use independent constants, including cases where subtraction is invalid.
+const { validateOutput } = require("./engine");
+const baseRecord = analyze(samples.Balanced).output;
+for (const invalid of [
+  { note: " " },
+  { note: "x".repeat(481) },
+  { follow_up_reason: "NEEDS ATTENTION" },
+  { follow_up_date: "" },
+  { issues_found: [""] },
+  { issues_found: null },
+]) {
+  assert.ok(
+    Object.values(validateOutput({ ...baseRecord, ...invalid })).includes(
+      false,
+    ),
+  );
+}
+for (const [source, delta, zero] of [
+  [samples.Balanced, 0, false],
+  [samples.Mismatch, 1, false],
+  [samples.Balanced.replace("Paid: 20.00", "Paid: 21.00"), -100, false],
+  [samples.Pending, null, false],
+  [samples.Authorization, null, false],
+  [samples.Balanced.replace("Paid: 20.00", "Paid: invalid"), null, false],
+  [samples.Balanced + " | Paid: 20.00", null, false],
+  [
+    "Claim: A | Status: Paid | Paid: 0 | Allowed: 1 | Procedure: A | Paid: 0",
+    0,
+    true,
+  ],
+]) {
+  const { calls, output } = analyze(source);
+  assert.equal(calls.rules.money.evidence.compared, delta !== null);
+  assert.equal(calls.rules.money.evidence.deltaCents, delta);
+  assert.equal(calls.rules.money.evidence.zeroPaymentCheck, zero);
+  assert.deepEqual(calls.routeInput.issues, output.issues_found);
+}

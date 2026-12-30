@@ -19,10 +19,10 @@ Run npm ci, npm run lint, npm test, npx playwright install chromium and npm run 
 
 Open [claim 1353](https://claimbench-lite.vercel.app/#1353) to see a payment whose first service line lacks an amount. Select a procedure or a number to trace its contribution. The remaining balance is diagnostic evidence, never a replacement for the missing value. The stage inspector reports local timings, serialized sample sizes and historical model observations separately. It makes no background requests to model vendors.
 
-CI installs the [public UX Lint package](https://github.com/alex-mextner/ux-lint) from a pinned commit. To reproduce, use Python 3.12 or newer in a fresh virtual environment. The screen check only serves files copied to a temporary build directory.
+CI installs the [public UX Lint package](https://github.com/alex-mextner/ux-lint) from a pinned release. To reproduce, use Python 3.12 or newer in a fresh virtual environment. The screen check only serves files copied to a temporary build directory.
 
 ```sh
-python -m pip install 'ux-lint-local[visual] @ git+https://github.com/alex-mextner/ux-lint.git@3318c98474b68a9ee690f867760e22dc5dda69c7'
+python -m pip install --require-hashes -r ci/visual.lock
 python -m playwright install chromium
 npm run ux-lint:full
 ```
