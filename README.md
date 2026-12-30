@@ -20,3 +20,5 @@ Run npm ci, npm run lint, npm test, npx playwright install chromium and npm run 
 Open [claim 1353](https://claimbench-lite.vercel.app/#1353) to see a payment whose first service line lacks an amount. Select a procedure or a number to trace its contribution. The remaining balance is diagnostic evidence, never a replacement for the missing value. The stage inspector reports local timings, serialized sample sizes and historical model observations separately. It makes no background requests to model vendors.
 
 The optional full UX gate requires an agent-tools checkout with both the source checker and browser checker. Set AGENT_TOOLS_ROOT to that checkout, provide a Playwright-compatible Chromium via UXLINT_CHROME, then run npm run ux-lint:full. The public Playwright regression suite works without this dependency.
+
+[Учебники и четыре проверяемых опыта по NLU](READING.md)

@@ -152,6 +152,9 @@ function parse(raw, aliases = {}) {
     .normalize("NFKC")
     .replaceAll("â€“", "-")
     .replaceAll("Â ", " ");
+  calls.source = { text };
+  calls.parts = [];
+  calls.labels = [];
   if (
     !text.trim() ||
     raw.length > 32000 ||
@@ -159,11 +162,15 @@ function parse(raw, aliases = {}) {
     text.includes("\0")
   )
     errors.push("Missing, oversized or damaged input");
+  calls.source.issues = [...errors];
   let segment = -1;
   for (let part of text.split(/[\n|;\t]/)) {
     segment++;
     if (!part.trim()) continue;
     const m = /^([^:=]{1,64})[:=](.+)$/.exec(part.trim());
+    calls.parts.push(
+      m ? { segment, label: m[1], value: m[2] } : { segment, unreadable: part },
+    );
     if (!m) {
       errors.push("Unreadable field");
       continue;
@@ -176,6 +183,7 @@ function parse(raw, aliases = {}) {
       .replace(/[^a-z ]/g, "")
       .trim()
       .replace(/ +/g, " ");
+    calls.labels.push({ segment, normalized: name, repaired });
     let [k, score, closest] = classify(name, calls.dice),
       assisted = false,
       v = m[2].trim();
@@ -242,6 +250,7 @@ function parse(raw, aliases = {}) {
     r[k] = v;
   }
   verifyCandidates(c, trace, errors, calls.edit);
+  calls.parseIssues = [...errors];
   return { c, errors, trace, calls };
 }
 const auth = (s) =>
@@ -266,8 +275,15 @@ const rules = [
     }
   },
   // Incomplete input is a verification failure, not evidence of a monetary difference.
-  function money(c, e) {
+  function money(c, e, evidence = {}) {
+    Object.assign(evidence, {
+      compared: false,
+      totalCents: null,
+      deltaCents: null,
+      zeroPaymentCheck: false,
+    });
     if (!["PAID", "FINALIZED"].includes(c.status)) return;
+    evidence.zeroPaymentCheck = c.paid === 0;
     if (
       c.paid == null ||
       !c.lines.length ||
@@ -288,6 +304,11 @@ const rules = [
       );
     } else if (!e.some((x) => /field|input|money/.test(x))) {
       const total = c.lines.reduce((a, x) => a + x.paid, 0);
+      Object.assign(evidence, {
+        compared: true,
+        totalCents: total,
+        deltaCents: c.paid - total,
+      });
       if (total !== c.paid)
         e.push(
           "Claim paid " +
@@ -311,8 +332,12 @@ function analyze(raw, aliases) {
   for (let rule of rules) {
     const n = errors.length;
     const before = performance.now();
-    rule(c, errors);
+    const previousIssues = errors.slice();
+    const evidence = {};
+    rule(c, errors, evidence);
     calls.rules[rule.name] = {
+      previousIssues,
+      evidence,
       ms: performance.now() - before,
       issues: errors.slice(n),
     };
@@ -349,7 +374,21 @@ function analyze(raw, aliases) {
     follow_up_date: bad ? "" : "+4w",
     note,
   };
-  if (bad !== !output.follow_up_date || !note || note.length > 480)
+  calls.validation = {
+    issuesAreStrings: issues_found.every(
+      (x) => typeof x === "string" && x.length > 0,
+    ),
+    validRoute: [
+      "NEEDS ATTENTION",
+      "REFERRAL/AUTH",
+      "IN PROCESS",
+      "TO BE PAID",
+    ].includes(follow_up_reason),
+    dateMatchesIssues: output.follow_up_date === (bad ? "" : "+4w"),
+    validNote:
+      !!note && note.length <= 480 && /^[a-zA-Z0-9 #$.,:()/-]+$/.test(note),
+  };
+  if (!Object.values(calls.validation).every(Boolean))
     throw Error("Invalid result");
   const end = performance.now();
   return {

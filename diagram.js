@@ -47,7 +47,7 @@ window.tagFields = function (text) {
 // Mermaid supplies node coordinates and paths. Patch its static output with
 // accessible controls and per-claim evidence, without evaluating user markup.
 let selectedStage = "amounts";
-window.diagram = function diagram(stages, costs, r, text, seq) {
+window.diagram = function diagram(stages, costs, r, text, seq, review) {
   const { nodes, paths, view } = window.flowLayout;
   const { trace, c, output } = r;
   const host = $("pipeline");
@@ -58,81 +58,94 @@ window.diagram = function diagram(stages, costs, r, text, seq) {
   svg.innerHTML =
     '<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#55897e"/></marker></defs>';
   host.append(svg);
-  const labelList = trace.map((t) => t.source);
-
-  const lines = c.lines.map((l) => ({ code: l.code, paid: l.paid ?? null }));
-  const total =
-    lines.length && lines.every((l) => Number.isInteger(l.paid))
-      ? lines.reduce((a, x) => a + x.paid, 0)
-      : null;
+  const { source, parts, labels, parseIssues, rules, validation } = r.calls;
+  const checks = trace.filter((t) => t.field === "check");
+  // Rule functions append to an issue list. Preserve the pre-call state and
+  // distinguish the appended issues from the inspector's explanatory math.
+  const inputs = (rule) => ({ claim: c, previousIssues: rule.previousIssues });
   const definition = {
-    source: [
-      "Portal text",
-      1,
-      "O(n)",
-      text,
-      { characters: text.length, lines: text.split("\n").length },
-    ],
+    source: ["Portal text", 1, "O(n)", text, source],
+    split: ["Field boundaries", 1, "O(n)", source.text, parts],
     clean: [
       "Label cleanup",
       1,
       "O(n)",
-      labelList,
-      trace.map((t) => [t.normalized, t.repaired]),
-    ],
-    split: [
-      "Field boundaries",
-      1,
-      "O(n)",
-      text,
-      trace.map((t) => [t.segment, t.source, t.scope]),
+      parts
+        .filter((x) => x.label)
+        .map(({ segment, label }) => ({ segment, label })),
+      labels,
     ],
     dice: ["Dice · trigrams", 1, "O(a + b)"],
     edit: ["Levenshtein", 1, "O(a × b)"],
-    crf: ["CRF · Viterbi", 1, "O(TK²)", text, seq],
-    mapped: ["Field mapping", 1, "O(m)", trace, c],
+    crf: ["CRF · Viterbi", 1, "O(TK²)", text, seq.paths],
+    mapped: [
+      "Field mapping",
+      1,
+      costs[1][1],
+      { parts, labels, aliases: stages[1][2].recordedAliases },
+      { decisions: trace, claimInCents: c, issues: parseIssues },
+    ],
     amounts: [
       "Reconcile cents",
       2,
-      "O(p)",
-      { lines, claim: c.paid, allowed: c.allowed, patient: c.patient },
+      "O(p + e)",
+      inputs(rules.money),
       {
-        issues: r.calls.rules.money.issues,
-        knownTotal: total,
-        claim: c.paid,
-        delta: total == null || c.paid == null ? null : c.paid - total,
+        addedIssues: rules.money.issues,
+        explanation: rules.money.evidence,
       },
     ],
-    status: ["Denial & status", 2, "O(p + n)", c, r.calls.rules.status.issues],
+    status: [
+      "Denial & status",
+      2,
+      "O(p + n)",
+      inputs(rules.status),
+      { addedIssues: rules.status.issues },
+    ],
     scope: [
       "Exclude check",
       2,
       "O(m)",
-      trace
-        .filter((t) => t.field === "check")
-        .map((t) => ({ label: t.source, value: t.rawValue })),
-      { excluded: trace.filter((t) => t.field === "check").length },
+      trace.map(({ field, rawValue, segment }) => ({
+        field,
+        rawValue,
+        segment,
+      })),
+      { excludedSegments: checks.map((x) => x.segment) },
     ],
-    route: ["Route & note", 3],
-    validate: [
-      "Output checks",
+    route: [
+      "Route & note",
       3,
       "O(n)",
-      output,
       {
-        noteLength: output.note.length,
-        withinLimit: output.note.length <= 480,
-        issues: Array.isArray(output.issues_found),
-        routePresent: !!output.follow_up_reason,
+        claim: c,
+        issues: [...rules.money.previousIssues, ...rules.money.issues],
       },
+      output,
     ],
-    result: ["Biller JSON", 3, "O(n)", c, output],
+    validate: ["Output checks", 3, "O(n)", output, validation],
+    result: [
+      "Biller JSON",
+      3,
+      "O(n)",
+      { output, validation },
+      JSON.stringify(output, null, 2),
+    ],
     review: [
       "Disposition",
       3,
       "O(1)",
-      { status: c.status, reason: c.reason, issues: output.issues_found },
-      { route: output.follow_up_reason, date: output.follow_up_date },
+      {
+        reason: output.follow_up_reason,
+        date: output.follow_up_date,
+        issueCount: output.issues_found.length,
+        independentVote: stages[4][3]?.earlier?.independent ?? null,
+      },
+      {
+        reviewNow: Boolean(review),
+        queue: output.follow_up_reason,
+        date: output.follow_up_date,
+      },
     ],
     lint: ["Text-lint", 0],
     kev: ["Kev · local", 4],
@@ -213,8 +226,7 @@ window.diagram = function diagram(stages, costs, r, text, seq) {
           : id === "crf"
             ? "recorded"
             : "local";
-    if (id === "review" && output.issues_found.length)
-      b.className = "attention";
+    if (id === "review" && review) b.className = "attention";
     b.onmouseenter = b.onfocus = () => emphasize(id);
     b.onmouseleave = b.onblur = () => emphasize(selectedStage);
     b.onclick = () => {
@@ -226,11 +238,12 @@ window.diagram = function diagram(stages, costs, r, text, seq) {
       $("stage").replaceChildren();
       if (id === "edit" || id === "dice") return inspectPairs(id, r.calls);
       const notes = {
-        source: "Count characters and lines in the selected text.",
+        source:
+          "Normalize Unicode, limit input to 32,000 code units and report damaged text.",
         clean: "Normalize spelling and spaces in each field label.",
-        split: "Find separators and mark the scope of each value.",
+        split: "Split into label and value. Preserve unreadable segments.",
         crf:
-          "Predict field, separator and value tags for " +
+          "Predict F field, S separator, V value tags for " +
           seq.paths.reduce((n, x) => n + x.length, 0) +
           " tokens and 3 tags. This advisory prediction cannot change the result.",
         mapped:
@@ -238,12 +251,12 @@ window.diagram = function diagram(stages, costs, r, text, seq) {
           trace.length +
           " fields to a claim and procedures. Review uncertain labels against independent totals.",
         amounts:
-          "Compare claim and line payments in cents. Missing rows prevent a verdict. Zero payment also triggers a patient responsibility check.",
+          "Only paid and finalized claims qualify. Missing values or ambiguous fields can block comparison. e counts earlier issues.",
         status:
           "Read statuses and denial reasons. Ignore only denied J3590 procedures.",
         scope: "Exclude bulk checks from the single-claim total.",
         route: "Apply routing policy and build the biller note.",
-        validate: "Check the output structure and note length.",
+        validate: "Check the issue strings, queue, follow-up date and note.",
         result: "Format the final JSON for the biller.",
         review: "Show the destination and follow-up date.",
         lint: "Offline writing check. Flags do not determine payment status.",
@@ -259,6 +272,10 @@ window.diagram = function diagram(stages, costs, r, text, seq) {
       };
       $("estimate").textContent =
         name + " · " + (complexity || costs[i][1]) + " · " + notes[id];
+      if ((i === 0 || i >= 4) && !out?.batch) {
+        $("stage").textContent = "No call · no input or output. " + out;
+        return;
+      }
       for (const [key, value] of [
         ["Input", input],
         ["Output", out],
@@ -275,7 +292,7 @@ window.diagram = function diagram(stages, costs, r, text, seq) {
           : value == null
             ? key + " · no call"
             : key +
-              " · " +
+              " · displayed " +
               (value == null ? 0 : new TextEncoder().encode(raw).length) +
               " B";
         pre.textContent =

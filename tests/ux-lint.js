@@ -31,6 +31,46 @@ async function check() {
         await page.locator("#details").innerText(),
         /Independent Kev route: TO BE PAID/,
       );
+      // Verify the contents of every inspector, including both skipped integrations.
+      const nodes = await page.evaluate(() => {
+        const evidence = {};
+        for (const node of document.querySelectorAll("#pipeline button")) {
+          node.click();
+          const panel = document.getElementById("stage");
+          evidence[node.dataset.node] = [
+            panel.innerText,
+            ...Array.from(panel.querySelectorAll("pre"), (p) => p.textContent),
+          ];
+        }
+        return evidence;
+      });
+      const input = (id) => nodes[id][1],
+        out = (id) => JSON.parse(nodes[id][2]);
+      assert.equal(Object.keys(nodes).length, 18);
+      assert.ok(input("source").includes("Payment amunt"));
+      assert.equal(out("source").text, input("split"));
+      assert.equal(out("split")[3].label, "Payment amunt");
+      assert.equal(JSON.parse(input("clean"))[3].label, "Payment amunt");
+      assert.equal(out("clean")[3].normalized, "payment amunt");
+      assert.match(nodes.dice[0], /176 Dice/);
+      assert.match(nodes.edit[0], /22 calls/);
+      assert.equal(input("crf"), input("source"));
+      assert.deepEqual(out("crf")[0][0], ["Claim", "F"]);
+      assert.equal(out("mapped").claimInCents.paid, 5692);
+      assert.deepEqual(out("scope").excludedSegments, [2]);
+      assert.equal(out("amounts").explanation.deltaCents, 0);
+      assert.equal(JSON.parse(input("status")).claim.status, "PAID");
+      assert.deepEqual(out("status").addedIssues, []);
+      assert.deepEqual(out("route"), JSON.parse(input("validate")));
+      assert.ok(Object.values(out("validate")).every(Boolean));
+      assert.deepEqual(out("result"), out("route"));
+      assert.equal(out("review").queue, out("route").follow_up_reason);
+      assert.equal(out("lint").batch.writingFlags, 0);
+      assert.equal(out("kev").batch.routeAudit, "no");
+      for (const id of ["jev", "llm"]) {
+        assert.equal(nodes[id].length, 1);
+        assert.match(nodes[id][0], /No call/);
+      }
       const score = page.locator("#src em").filter({ hasText: "83%" });
       await score.hover();
       assert.match(
@@ -51,6 +91,9 @@ async function check() {
         ),
       );
       await page.locator("#pick").selectOption("1352");
+      await page.click("[data-node=amounts]");
+      assert.match(await page.innerText("#stage"), /"compared": false/);
+      assert.match(await page.innerText("#stage"), /"deltaCents": null/);
       const calc = page.locator("#math");
       assert.match(await calc.innerText(), /800[.]10/);
       assert.match(await calc.innerText(), /132[.]09 unexplained/);
@@ -121,7 +164,7 @@ async function check() {
         /baselineRoute|parsedCents|routeAudit/,
       );
       await page.click("[data-node=crf]");
-      assert.match(await page.innerText("#stage"), /F field/);
+      assert.match(await page.innerText("#estimate"), /F field/);
       assert.match(await page.innerText("#src"), /“paid”/);
       assert.deepEqual(errors, []);
       await page.close();

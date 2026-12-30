@@ -587,7 +587,7 @@ function pipeline(text, r, p, f, ms) {
     (p || (current && current[0][index])
       ? "Historical checks shown separately"
       : "All steps on this claim ran locally");
-  diagram(stages, costs, r, text, seq);
+  diagram(stages, costs, r, text, seq, review);
   $("details").textContent = p
     ? "Independent Kev route: " +
       p.independent +

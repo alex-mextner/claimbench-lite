@@ -1,31 +1,26 @@
 """Run installed source and screen checkers against only the demo's public files."""
 
-import os
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    tools = Path(os.environ["AGENT_TOOLS_ROOT"]).resolve() / "lib"
-    env = dict(os.environ, PYTHONPATH=str(tools))
     subprocess.run(
         [
-            sys.executable,
-            "-m",
-            "agenttools_uxlint_source",
+            "uxlint",
             "check",
             "--root",
             str(root),
+            "--fail-on",
+            "error",
             "index.html",
             "app.js",
             "diagram.js",
         ],
         cwd=root,
-        env=env,
         check=True,
     )
     with tempfile.TemporaryDirectory() as public:
@@ -43,19 +38,7 @@ def main():
         ):
             shutil.copyfile(root / name, Path(public) / name)
         subprocess.run(
-            [
-                "uv",
-                "run",
-                "--script",
-                str(tools / "agenttools_uxlint" / "__main__.py"),
-                "check-pages",
-                "--site",
-                public,
-                "--widths",
-                "390,1440",
-            ],
-            cwd=root,
-            check=True,
+            ["uxlint-screen", str(Path(public) / "index.html")], cwd=root, check=True
         )
 
 
