@@ -13,12 +13,13 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run ux-lint
+      - run: node tests/all-traces.js
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Check HTML and rendered screens with public UX Lint
         run: |
           python -m venv .ui
-          .ui/bin/pip install 'ux-lint-local[visual] @ git+https://github.com/alex-mextner/ux-lint.git@f4a4f7b9f9d3247eb7ac692a3543dd5e625a9956'
+          .ui/bin/pip install 'ux-lint-local[visual] @ git+https://github.com/alex-mextner/ux-lint.git@3318c98474b68a9ee690f867760e22dc5dda69c7'
           .ui/bin/playwright install chromium
           PATH="$PWD/.ui/bin:$PATH" npm run ux-lint:full
